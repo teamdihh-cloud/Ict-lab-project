@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My membership · ZOR Fitness</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=Big+Shoulders+Display:wght@700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<style>
+.wrap{max-width:1160px;margin:0 auto;padding:0 clamp(16px,3vw,40px)}
+header.bar{border-bottom:1px solid #313236;background:#242528}
+header.bar .wrap{min-height:64px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:20px}
+@media (max-width:640px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.facts .v{font-weight:700;font-size:16px;margin-top:2px}
+.warn{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;margin-bottom:16px;border-radius:6px;background:#45282A;color:#FFD6D1;box-shadow:inset 4px 0 0 #D9473C}
+.wk{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #313236;font-size:14px}
+.x{border:0;background:none;color:#8E8D87;cursor:pointer;padding:0 4px;font-size:18px;line-height:1}.x:hover{color:#F48C82}
+</style>
+<script src="js/supabase.js"></script>
+<script src="js/api.js"></script>
+</head>
+<body>
+<header class="bar">
+  <div class="wrap">
+    <a href="Main.dc.html" class="brand" style="padding:0"><img src="assets/2ecb36a5ff3ed4bd65f2ed6cc2c1e0f9.png" alt=""><img src="assets/3b05b274d574e26800bcb15061b088e2.png" alt="ZOR Fitness home"></a>
+    <button type="button" class="btn sm" id="logout">Log out</button>
+  </div>
+</header>
+<main class="wrap" id="view" style="padding-top:28px;padding-bottom:56px"><div class="loading">Loading your membership…</div></main>
+<script>
+(async function () {
+  var Z = ZOR, esc = Z.esc, rs = Z.rs, $ = function (id) { return document.getElementById(id); };
+  $('logout').addEventListener('click', Z.signOut);
+  var me; try { me = await Z.guard('member'); } catch (e) { return; }
+
+  var TODAY = Z.today(), MONTH = TODAY.slice(0, 7);
+  var D = {}, S = { month: 0 }, alerted = false;
+
+  async function load() {
+    var m = await Z.sb().from('members').select('*').eq('user_id', me.id).maybeSingle();
+    if (m.error) throw m.error;
+    if (!m.data) throw new Error('Your login isn’t linked to a membership yet. Ask at the front desk.');
+    D.m = m.data;
+    var since = Z.addMonths(MONTH + '-01', -2);
+    var r = await Promise.all([
+      Z.settings(),
+      Z.sb().rpc('my_trainer'),
+      Z.sb().from('payments').select('*').eq('member_id', D.m.id).order('paid_on', { ascending: false }).limit(8),
+      Z.sb().from('attendance').select('*').eq('member_id', D.m.id).gte('day', since),
+      Z.sb().from('schedule').select('*').eq('member_id', D.m.id),
+      Z.sb().from('workouts').select('*').eq('member_id', D.m.id).order('done_on', { ascending: false }).order('id', { ascending: false }).limit(30),
+      Z.sb().from('weights').select('*').eq('member_id', D.m.id).order('measured_on')
+    ]);
+    for (var i = 1; i < r.length; i++) if (r[i].error) throw r[i].error;
+    D.set = r[0]; D.trainer = (r[1].data || [])[0] || null; D.pay = r[2].data; D.att = r[3].data; D.sched = r[4].data; D.wk = r[5].data; D.wt = r[6].data;
+  }
+
+  function nextSession() {
+    if (!D.sched.length) return null;
+    var nowHm = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+    var best = null;
+    D.sched.forEach(function (s) {
+      var add = (s.weekday - Z.weekday(TODAY) + 7) % 7;
+      if (add === 0 && s.start_time.slice(0, 5) <= nowHm) add = 7;
+      if (!best || add < best.add || (add === best.add && s.start_time < best.s.start_time)) best = { add: add, s: s };
+    });
+    var day = Z.addDays(TODAY, best.add);
+    return (best.add === 0 ? 'Today' : best.add === 1 ? 'Tomorrow' : Z.fmt(day, { weekday: 'short', day: 'numeric', month: 'short', year: undefined })) + ', ' + Z.time12(best.s.start_time) + ', ' + (best.s.focus || best.s.title).toLowerCase();
+  }
+
+  function draw() {
+    var m = D.m, set = D.set, f = Z.feeStatus(set, m), months = Z.MONTHS[m.plan];
+    var end = m.last_payment ? Z.addMonths(m.last_payment, months) : null;
+    var span = end ? Z.diffDays(end, m.last_payment) : 1, left = end ? Z.diffDays(end, TODAY) : 0;
+    var pct = end ? Math.max(0, Math.min(100, Math.round((1 - left / span) * 100))) : 100;
+    var inToday = D.att.find(function (a) { return a.day === TODAY && a.present; });
+    var t = D.trainer;
+
+    // attendance for the chosen month
+    var mon = Z.addMonths(MONTH + '-01', -S.month).slice(0, 7), first = mon + '-01';
+    var dim = new Date(Date.UTC(+mon.slice(0, 4), +mon.slice(5, 7), 0)).getUTCDate(), lead = Z.weekday(first);
+    var days = {}; D.att.forEach(function (a) { if (a.present) days[a.day] = a; });
+    var cal = '', visits = 0, streak = 0, run = 0;
+    for (var k = 0; k < lead; k++) cal += '<div class="c-blank"></div>';
+    for (var d = 1; d <= dim; d++) {
+      var day = mon + '-' + String(d).padStart(2, '0'), a = days[day];
+      if (a) { visits++; run++; streak = Math.max(streak, run); } else if (Z.weekday(day) !== 6) run = 0;
+      cal += '<div class="' + (day > TODAY ? 'c-blank' : a ? 'c-yes' : 'c-no') + (day === TODAY ? ' c-today' : '') + '" title="' + Z.fmt(day) + (a ? ': checked in' + (a.check_in ? ' at ' + Z.time12(a.check_in) : '') : '') + '">' + d + '</div>';
+    }
+    var elapsed = mon === MONTH ? +TODAY.slice(8) : dim;
+    var perWeek = (visits / Math.max(1, elapsed / 7)).toFixed(1);
+    var chips = [0, 1, 2].map(function (i) { var mm = Z.addMonths(MONTH + '-01', -i); return '<button type="button" class="chip' + (S.month === i ? ' on' : '') + '" data-month="' + i + '">' + new Date(Z.toT(mm)).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }) + '</button>'; }).join('');
+
+    // weight chart
+    var W = D.wt.slice(-8), chart = '';
+    if (W.length) {
+      var kg = W.map(function (w) { return +w.kg; }), lo = Math.min.apply(null, kg.concat(m.goal_kg ? [+m.goal_kg] : [])) - 1, hi = Math.max.apply(null, kg) + 1;
+      var X = function (i) { return W.length === 1 ? 300 : 30 + i * (540 / (W.length - 1)); }, Y = function (v) { return 20 + (hi - v) / (hi - lo) * 130; };
+      chart = '<svg viewBox="0 0 600 190" width="100%" role="img" aria-label="Body weight: ' + kg[0] + ' kg on ' + Z.fmt(W[0].measured_on) + ', now ' + kg[kg.length - 1] + ' kg">' +
+        (m.goal_kg ? '<line x1="0" x2="600" y1="' + Y(+m.goal_kg) + '" y2="' + Y(+m.goal_kg) + '" stroke="#45A866" stroke-dasharray="5 6" stroke-width="1.5"/><text x="596" y="' + (Y(+m.goal_kg) - 6) + '" fill="#7FD39A" font-size="12" font-family="Archivo" text-anchor="end">Goal ' + m.goal_kg + ' kg</text>' : '') +
+        '<polyline points="' + W.map(function (w, i) { return X(i) + ',' + Y(+w.kg); }).join(' ') + '" fill="none" stroke="#C9A45C" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>' +
+        W.map(function (w, i) { return '<circle cx="' + X(i) + '" cy="' + Y(+w.kg) + '" r="5" fill="#1C1D1F" stroke="#C9A45C" stroke-width="3"/><text x="' + X(i) + '" y="' + (Y(+w.kg) - 12) + '" fill="#CFCDC6" font-size="13" font-family="Archivo" text-anchor="middle">' + (+w.kg).toFixed(1) + '</text><text x="' + X(i) + '" y="184" fill="#8E8D87" font-size="12" font-family="Archivo" text-anchor="middle">' + Z.fmt(w.measured_on, { day: 'numeric', month: 'short', year: undefined }) + '</text>'; }).join('') + '</svg>';
+    }
+    var now = W.length ? +W[W.length - 1].kg : null, change = W.length > 1 ? now - +D.wt[0].kg : 0;
+
+    $('view').innerHTML =
+      (f.s === 'def' ? '<div class="warn" role="alert"><div><b style="color:#FFF">Your fee is ' + f.overdue + ' days overdue.</b> Please pay ' + rs(f.owed) + ' at the front desk on your next visit.</div><a class="btn sm bw" target="_blank" rel="noopener" href="' + Z.wa(set.whatsapp, 'Hi, this is ' + m.full_name + ' (' + m.code + '). I want to clear my overdue fee.') + '">Message the front desk</a></div>' : '') +
+      '<div class="top"><div><div class="lab">' + Z.longToday() + '</div><h1 class="ttl" style="margin-top:4px">Let’s go, ' + esc(m.full_name.split(' ')[0]) + '</h1></div>' +
+        '<div class="row">' + (inToday ? '<span class="badge b-paid">Checked in at ' + Z.time12(inToday.check_in) + '</span>' : '<button type="button" class="btn bp" id="checkin">Check in now</button>') +
+        '<a class="btn bw" target="_blank" rel="noopener" href="' + Z.wa(set.whatsapp, 'Hi ' + set.gym_name + ', this is ' + m.full_name + ' (' + m.code + ').') + '">Message the front desk</a></div></div>' +
+
+      '<div class="grid g21">' +
+        '<div class="card"><div class="between"><div><div class="lab">Membership plan</div><div style="font-size:22px;font-weight:700;font-stretch:108%;margin-top:4px">' + m.plan + (m.trainer_id ? ' with a personal trainer' : '') + '</div></div><span class="badge ' + f.cls + '">' + f.label + '</span></div>' +
+          '<div class="facts"><div><div class="lab">' + (end && left < 0 ? 'Expired' : 'Expires') + '</div><div class="v">' + (end ? Z.fmt(end) : 'After first payment') + '</div></div><div><div class="lab">Last payment</div><div class="v">' + Z.fmt(m.last_payment) + '</div></div><div><div class="lab">Member since</div><div class="v">' + Z.fmt(m.join_date, { day: undefined }) + '</div></div><div><div class="lab">Member ID</div><div class="v">' + esc(m.code || '') + '</div></div></div>' +
+          '<div style="margin-top:20px"><div class="between lab" style="margin-bottom:8px"><span>Plan used</span><span>' + (end ? (left >= 0 ? left + (left === 1 ? ' day' : ' days') + ' left' : 'ended ' + -left + ' days ago') : 'Pay at the desk to start') + '</span></div><div class="meter"><div style="width:' + pct + '%;' + (left < 0 ? 'background:#D9473C' : '') + '"></div></div></div>' +
+          '<div class="between" style="margin-top:20px"><span class="lab">Renewal: ' + rs(f.period) + ' for ' + (months === 1 ? 'a month' : months + ' months') + '</span></div></div>' +
+        '<div class="card"><div class="lab">Your trainer</div>' + (t ?
+          '<div class="row" style="margin-top:12px;flex-wrap:nowrap">' + (t.photo ? '<img src="' + esc(t.photo) + '" alt="" style="width:64px;height:64px;border-radius:4px;object-fit:cover">' : '<span class="avatar" style="width:64px;height:64px">' + esc(Z.ini(t.full_name)) + '</span>') + '<div><div style="font-weight:700;font-size:17px">' + esc(t.full_name) + '</div><div class="lab">' + esc(t.specialty || 'Personal trainer') + '</div>' + (t.years ? '<div class="lab">' + t.years + ' years coaching</div>' : '') + '</div></div>' +
+          '<div style="margin-top:16px"><span class="lab">Next session</span><div style="font-weight:600;margin-top:2px">' + esc(nextSession() || 'Not booked yet. Ask ' + t.full_name.split(' ')[0] + ' to set one up.') + '</div></div>' +
+          (t.phone ? '<a class="btn full" style="margin-top:16px" target="_blank" rel="noopener" href="' + Z.wa(t.phone, 'Hi ' + t.full_name.split(' ')[0] + ', this is ' + m.full_name.split(' ')[0]) + '">Message ' + esc(t.full_name.split(' ')[0]) + '</a>' : '')
+          : '<p class="muted" style="margin:10px 0 16px">You train on your own. A personal trainer costs ' + rs(set.pt_fee) + ' a month.</p><a class="btn full" target="_blank" rel="noopener" href="' + Z.wa(set.whatsapp, 'Hi, this is ' + m.full_name + ' (' + m.code + '). I’d like to add a personal trainer.') + '">Ask about a trainer</a>') + '</div>' +
+      '</div>' +
+
+      '<div class="grid g2" style="margin-top:16px;align-items:start">' +
+        '<div class="card"><div class="card-head"><h2 class="h2">Attendance history</h2><div class="chips">' + chips + '</div></div>' +
+          '<div class="grid g3" style="margin-bottom:18px"><div><div class="lab">Visits</div><div class="big">' + visits + '</div></div><div><div class="lab">Best streak</div><div class="big">' + streak + '<span class="lab"> days</span></div></div><div><div class="lab">Average a week</div><div class="big">' + perWeek + '</div></div></div>' +
+          '<div class="cal-head"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div><div class="cal">' + cal + '</div>' +
+          '<div class="legend"><span><i style="background:#C9A45C"></i>Checked in</span><span><i style="background:#2A2B2E"></i>No visit</span></div></div>' +
+        '<div class="card"><div class="card-head"><h2 class="h2">Progress</h2>' + (change ? '<span class="lab" style="color:' + (change < 0 ? '#7FD39A' : '#EFC65A') + '">' + (change < 0 ? '−' : '+') + Math.abs(change).toFixed(1) + ' kg since ' + Z.fmt(D.wt[0].measured_on, { day: undefined }) + '</span>' : '') + '</div>' +
+          '<div class="grid g3" style="margin-bottom:12px"><div><div class="lab">Weight</div><div class="big">' + (now != null ? now.toFixed(1) : '—') + '<span class="lab"> kg</span></div></div><div><div class="lab">Goal</div><div class="big">' + (m.goal_kg || '—') + '<span class="lab"> kg</span></div></div><div><div class="lab">Workouts</div><div class="big">' + D.wk.length + '</div></div></div>' +
+          (chart || '<div class="empty">Log your weight to see your progress here.</div>') +
+          '<div class="row" style="margin-top:14px"><button type="button" class="btn bp" id="logWorkout">Log today’s workout</button><button type="button" class="btn" id="logWeight">Log my weight</button></div>' +
+          '<div style="margin-top:18px"><div style="font-weight:700;margin-bottom:4px">Recent workouts</div>' +
+          (D.wk.slice(0, 6).map(function (w) { return '<div class="wk"><span><b style="font-weight:600">' + esc(w.name) + '</b>' + (w.detail ? '<span class="muted">, ' + esc(w.detail) + '</span>' : '') + '</span><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="lab">' + Z.fmt(w.done_on, { year: undefined }) + '</span><button type="button" class="x" data-delwk="' + w.id + '" aria-label="Delete ' + esc(w.name) + '">×</button></span></div>'; }).join('') || '<p class="muted" style="margin:6px 0 0">No workouts logged yet.</p>') + '</div></div>' +
+      '</div>' +
+
+      '<div class="card flush" style="margin-top:16px"><div class="card-head"><h2 class="h2">Recent payments</h2></div>' +
+        (D.pay.map(function (p) { return '<div class="tr" style="grid-template-columns:minmax(0,1fr) auto auto"><span>' + p.plan + (p.with_trainer ? ' with trainer' : '') + '<span class="lab">, ' + esc(p.method) + '</span></span><span class="lab">' + Z.fmt(p.paid_on) + '</span><b>' + rs(p.amount) + '</b></div>'; }).join('') || '<div class="empty">No payments yet. Pay at the front desk to start your membership.</div>') + '</div>';
+
+    if (f.s === 'def' && !alerted) { alerted = true; Z.alarm(set.sound_on); }
+  }
+
+  function modal(title, fields, label, save) {
+    var ov = Z.openModal('<h2 class="h2" id="mt" style="font-size:22px">' + title + '</h2><form novalidate>' + fields + '<p class="err" role="alert" hidden></p><div class="actions"><button type="button" class="btn" id="cancel">Cancel</button><button type="submit" class="btn bp">' + label + '</button></div></form>');
+    ov.querySelector('#cancel').onclick = Z.closeModal;
+    ov.querySelector('form').addEventListener('submit', async function (e) {
+      e.preventDefault(); var err = ov.querySelector('.err'), btn = ov.querySelector('[type=submit]');
+      Z.busy(btn, true);
+      try { await save(this.elements); Z.closeModal(); await refresh(); } catch (x) { err.textContent = Z.errText(x); err.hidden = false; Z.busy(btn, false); }
+    });
+  }
+
+  async function refresh() { await load(); draw(); }
+
+  document.addEventListener('click', async function (e) {
+    var mo = e.target.closest('[data-month]');
+    if (mo) { S.month = +mo.dataset.month; draw(); return; }
+    var del = e.target.closest('[data-delwk]');
+    if (del) {
+      var r = await Z.sb().from('workouts').delete().eq('id', +del.dataset.delwk);
+      if (r.error) return Z.toast(Z.errText(r.error), true);
+      await refresh(); Z.toast('Workout deleted'); return;
+    }
+    if (e.target.id === 'checkin') {
+      e.target.disabled = true;
+      var now = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+      var c = await Z.sb().from('attendance').insert({ member_id: D.m.id, day: TODAY, present: true, check_in: now });
+      if (c.error) { e.target.disabled = false; return Z.toast(/duplicate/i.test(c.error.message) ? 'You’re already checked in today.' : Z.errText(c.error), true); }
+      await refresh();
+      var f = Z.feeStatus(D.set, D.m);
+      if (f.s === 'def') { Z.alarm(D.set.sound_on); Z.toast('Checked in. Your fee is overdue: please pay ' + rs(f.owed) + ' at the desk.', true); }
+      else Z.toast('Checked in at ' + Z.time12(now) + '. Have a good session.');
+    }
+    if (e.target.id === 'logWorkout') {
+      modal('Log a workout',
+        '<div><label class="lbl" for="wn">Workout</label><input class="inp" id="wn" name="name" list="wl" placeholder="Lower body" required autofocus><datalist id="wl"><option>Upper body</option><option>Lower body</option><option>Push day</option><option>Pull day</option><option>Leg day</option><option>Cardio</option><option>HIIT</option><option>Yoga</option><option>Boxing</option></datalist></div>' +
+        '<div><label class="lbl" for="wd">Details <span class="hint">optional</span></label><input class="inp" id="wd" name="detail" placeholder="Squats 4×8 at 80 kg, 20 min bike"></div>' +
+        '<div><label class="lbl" for="wdt">Date</label><input class="inp" id="wdt" name="done_on" type="date" value="' + TODAY + '" max="' + TODAY + '"></div>',
+        'Save workout', async function (el) {
+          var name = el.name.value.trim(); if (!name) throw new Error('Name the workout, for example “Lower body”.');
+          var r = await Z.sb().from('workouts').insert({ member_id: D.m.id, name: name, detail: el.detail.value.trim() || null, done_on: el.done_on.value || TODAY });
+          if (r.error) throw r.error; Z.toast('Workout saved');
+        });
+    }
+    if (e.target.id === 'logWeight') {
+      var last = D.wt.length ? D.wt[D.wt.length - 1].kg : '';
+      modal('Log your weight',
+        '<div class="grid g2"><div><label class="lbl" for="kg">Weight <span class="hint">kg</span></label><input class="inp" id="kg" name="kg" type="number" step="0.1" min="20" max="300" value="' + last + '" required autofocus></div><div><label class="lbl" for="kgd">Date</label><input class="inp" id="kgd" name="measured_on" type="date" value="' + TODAY + '" max="' + TODAY + '"></div></div>',
+        'Save weight', async function (el) {
+          var kg = Number(el.kg.value); if (!(kg >= 20 && kg <= 300)) throw new Error('Enter your weight in kg, between 20 and 300.');
+          var r = await Z.sb().from('weights').insert({ member_id: D.m.id, kg: Math.round(kg * 10) / 10, measured_on: el.measured_on.value || TODAY });
+          if (r.error) throw r.error; Z.toast('Weight saved');
+        });
+    }
+  });
+
+  try { await refresh(); }
+  catch (e) { $('view').innerHTML = '<div class="card empty" style="margin-top:40px">' + esc(Z.errText(e)) + ' <button type="button" class="btn sm" onclick="location.reload()">Try again</button></div>'; }
+})();
+</script>
+</body>
+</html>
