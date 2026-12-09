@@ -1,27 +1,73 @@
 # ZOR Fitness: gym website and management system
 
-A public website for ZOR Fitness (F-8 Markaz, Islamabad), a sign-up flow, and three role-based dashboards: admin, staff and member.
+A public website for ZOR Fitness (F-8 Markaz, Islamabad), member sign-up, and three role-based dashboards (admin, staff and member). All data is stored in Supabase.
 
-| Page | File |
+| Page | File | Who can open it |
+| --- | --- | --- |
+| Public home page | `Main.dc.html` (`index.html` redirects here) | Anyone |
+| Log in | `login.html` | Anyone |
+| Member sign-up | `signup.html` | Anyone |
+| Admin dashboard | `admin.html` | Admin only |
+| Staff dashboard | `staff.html` | Staff only |
+| Member dashboard | `member.html` | Members only |
+
+## Demo accounts
+
+| Role | Email |
 | --- | --- |
-| Public home page | `Main.dc.html` |
-| Log in (pick a role) | `Login.dc.html` |
-| Member sign-up | `Signup.dc.html` |
-| Admin dashboard | `Admin.dc.html` |
-| Staff dashboard | `Staff.dc.html` |
-| Member dashboard | `Member.dc.html` |
+| Admin (Muhammad Hamza Shahid) | `admin@gym.com` |
+| Staff (Salsa Mirza, trainer) | `salsa@gym.com` |
+| Member (Hamza Qureshi) | `hamza@gym.com` |
+| Member who is a fee defaulter (Danish Iqbal) | `defaulter@gym.com` |
+
+Ask the project owner for the passwords. Change the admin password under **Settings, Your account** before real use.
+
+## What each role can do
+
+**Admin**
+- Add members, with an optional login and first payment. Edit them, record payments, and remove them. Removing a member also deletes their payments, attendance and login.
+- Add, edit and remove staff, with an optional staff login. Open and print payslips, and mark salaries paid or unpaid. The admin's own record can't be removed.
+- See fee defaulters, send WhatsApp reminders, and mark them as paid.
+- Mark members and staff present or absent for any of the last 14 days.
+- See monthly and yearly earnings, worked out from recorded payments.
+- Change fees, the defaulter grace period and the alert sound, export members as CSV, and change the admin password.
+
+**Staff:** check in, mark today's sessions done, search assigned members, and see their salary and attendance.
+
+**Member:** check in, log workouts and body weight, see attendance history, payments, their plan and trainer, and message the trainer or front desk.
+
+## Fee defaulter alert
+
+A member is a defaulter once their plan has been unpaid for longer than the grace period (30 days by default, set under Settings). When a defaulter comes up, the browser sounds two beeps and the whole screen flashes red twice:
+- the admin opens a defaulter's details,
+- the admin marks a defaulter present,
+- a defaulter opens their own dashboard or checks in.
+
+The beep can be turned off in Settings. The flash always happens. Browsers only play sound after someone has clicked on the page, so the beep on a defaulter's own dashboard can be silent on the first load.
+
+## Backend
+
+- **Database:** Supabase Postgres. The schema, helper functions and Row Level Security policies are in `supabase/migrations/`. Each person can only read or change what their role allows. The database enforces this, not the page.
+- **Edge functions** in `supabase/functions/`:
+  - `admin-users`: admin only. Creates and deletes member and staff records together with their logins.
+  - `signup`: public. Creates a member account that can log in straight away.
+- **Frontend:** plain HTML and JavaScript. `js/api.js` holds the Supabase connection and shared helpers. `js/supabase.js` is the Supabase client library (v2.120.0), bundled so the site doesn't depend on a CDN. `css/app.css` holds the shared styles.
+
+The key in `js/api.js` is Supabase's publishable key, which is meant to be public. The service role key is used only inside the edge functions and is never in the frontend.
+
+To use your own Supabase project, run the migrations, deploy both functions (`signup` with JWT verification off), and put your project URL and publishable key at the top of `js/api.js`.
 
 ## Running it
 
-The pages need a local web server, because some browsers block their scripts when a file is opened directly:
+The pages need a web server:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Then open <http://localhost:8000/Main.dc.html>.
+Then open <http://localhost:8000/>.
 
-`_runtime/` holds what renders the pages in a browser. `assets/` holds the photos and logos. `canvas.json` describes the design canvas the pages were exported from.
+`_runtime/` renders the home page. `assets/` holds the photos and logos.
 
 ## Design system
 
@@ -43,6 +89,7 @@ The look comes from two places: the gold eagle crest in the logo, and the gym fl
 - Footer links were `#1C2027` on `#08090B`, so they were invisible.
 - On the home page, every section below the prices loaded invisible and depended on scroll-driven animation to appear.
 - The login button read "Log in asmember" because a space was lost in the template.
+- Every dashboard button only changed in-page demo data. They now read and write the database.
 - Input focus made the border *darker* than its resting state.
 - The member's "Contact trainer" WhatsApp message greeted "Sana" when the trainer is Salsa.
 - The staff schedule listed "5:30" and "7:00" with no AM or PM, after an 11:00 AM session.
