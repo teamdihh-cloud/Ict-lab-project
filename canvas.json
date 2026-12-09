@@ -9,56 +9,6 @@
       "title": "Public home page",
       "expand": "fill",
       "is_interactive": true
-    },
-    {
-      "file": "Login.dc.html",
-      "x": 1520,
-      "y": 0,
-      "w": 1440,
-      "h": 900,
-      "title": "Login — pick a role",
-      "expand": "fill",
-      "is_interactive": true
-    },
-    {
-      "file": "Signup.dc.html",
-      "x": 3040,
-      "y": 0,
-      "w": 1440,
-      "h": 1050,
-      "title": "Member sign up",
-      "expand": "fill",
-      "is_interactive": true
-    },
-    {
-      "file": "Admin.dc.html",
-      "x": 4560,
-      "y": 0,
-      "w": 1440,
-      "h": 1200,
-      "title": "Admin dashboard",
-      "expand": "fill",
-      "is_interactive": true
-    },
-    {
-      "file": "Staff.dc.html",
-      "x": 6080,
-      "y": 0,
-      "w": 1440,
-      "h": 1600,
-      "title": "Staff dashboard",
-      "expand": "fill",
-      "is_interactive": true
-    },
-    {
-      "file": "Member.dc.html",
-      "x": 7600,
-      "y": 0,
-      "w": 1440,
-      "h": 1250,
-      "title": "Member dashboard",
-      "expand": "fill",
-      "is_interactive": true
     }
   ],
   "annotations": [

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join · ZOR Fitness</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=Big+Shoulders+Display:wght@700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<style>
+body{font-size:16px;line-height:1.5}
+.wrap{max-width:1160px;margin:0 auto;padding-left:clamp(20px,4vw,40px);padding-right:clamp(20px,4vw,40px)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:48px 72px;align-items:start;padding-top:56px;padding-bottom:96px}
+@media (max-width:960px){.layout{grid-template-columns:1fr}}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media (max-width:600px){.grid2{grid-template-columns:1fr}}
+.lbl{font-size:14px;color:#F1F0EC;margin-bottom:8px}
+.inp{height:50px;background:#26272A;font-size:16px;padding:0 14px}
+fieldset{border:0;margin:0;padding:0;min-width:0}legend{padding:0}
+.step{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;margin:0 0 20px;font-size:20px;font-weight:700;font-stretch:110%}
+.step span{font-family:"Big Shoulders Display",sans-serif;font-size:28px;color:#C9A45C;font-weight:800}
+.step small{font-size:15px;font-weight:400;color:#A3A29B;font-stretch:100%}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:720px){.plans{grid-template-columns:1fr}}
+.opt{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:18px 18px 20px;border-radius:4px;border:1.5px solid #3A3B40;background:#242528;color:#F1F0EC;cursor:pointer;transition:border-color .15s,background-color .15s}
+.opt:hover{border-color:#6A6B70}.opt.on{border-color:#C9A45C;background:#2B2A26}
+.opt .rd{position:absolute;top:18px;right:18px;width:20px;height:20px;border-radius:50%;border:2px solid #6A6B70;display:flex;align-items:center;justify-content:center}
+.opt.on .rd{border-color:#C9A45C}.opt.on .rd::after{content:"";width:10px;height:10px;border-radius:50%;background:#C9A45C}
+.opt b{font-size:17px}
+.opt .pr{font-family:"Big Shoulders Display",sans-serif;font-weight:800;font-size:34px;line-height:1;margin-top:10px}
+.opt .nt{font-size:14px;color:#A3A29B}
+.sum{position:sticky;top:24px;background:#E6E5DF;color:#1C1D1F;border-radius:4px;padding:28px}
+.sum dl{margin:20px 0 0}
+.sum dl div{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #CFCEC7;font-size:15px}
+.sum dt{color:#55544F}.sum dd{margin:0;font-weight:700;text-align:right}
+.sum .btn{width:100%;min-height:54px;font-size:17px;font-weight:700;background:#1C1D1F;border-color:#1C1D1F;color:#F1F0EC;margin-top:22px}
+.sum .btn:hover{background:#000;color:#F1F0EC}
+.sum .err{color:#A3271D;margin-top:12px}
+</style>
+<script src="js/supabase.js"></script>
+<script src="js/api.js"></script>
+</head>
+<body>
+<header style="border-bottom:1px solid #3A3B40">
+  <div class="wrap between" style="min-height:68px">
+    <a href="Main.dc.html" style="display:flex;align-items:center;gap:10px"><img src="assets/2ecb36a5ff3ed4bd65f2ed6cc2c1e0f9.png" alt="" style="height:34px"><img src="assets/3b05b274d574e26800bcb15061b088e2.png" alt="ZOR Fitness home" style="height:22px"></a>
+    <span style="font-size:15px;color:#CFCDC6">Already a member? <a class="link" href="login.html" style="font-weight:700">Log in</a></span>
+  </div>
+</header>
+<div class="wrap layout">
+  <main style="min-width:0">
+    <h1 class="dsp" style="font-size:clamp(52px,7vw,88px)">Join ZOR</h1>
+    <p style="margin:16px 0 48px;color:#CFCDC6;font-size:18px;max-width:46ch">Fill this in, then pay at the front desk on your first visit. There’s no joining fee.</p>
+    <form id="form" style="display:flex;flex-direction:column;gap:48px" novalidate>
+      <fieldset>
+        <legend class="step"><span>1</span>Your details</legend>
+        <div style="display:flex;flex-direction:column;gap:20px">
+          <div><label class="lbl" for="nm">Full name</label><input class="inp" id="nm" type="text" autocomplete="name" required></div>
+          <div class="grid2">
+            <div><label class="lbl" for="ph">Phone <span class="hint">for WhatsApp updates</span></label><input class="inp" id="ph" type="tel" placeholder="03XX XXXXXXX" autocomplete="tel"></div>
+            <div><label class="lbl" for="em">Email</label><input class="inp" id="em" type="email" autocomplete="email" required></div>
+          </div>
+          <div class="grid2">
+            <div><label class="lbl" for="pw">Password <span class="hint">at least 8 characters</span></label><input class="inp" id="pw" type="password" minlength="8" autocomplete="new-password" required></div>
+          </div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend class="step"><span>2</span>Pick a plan</legend>
+        <div role="radiogroup" aria-label="Plan" class="plans" id="plans"></div>
+      </fieldset>
+      <fieldset>
+        <legend class="step"><span>3</span>Add a personal trainer <small id="ptNote">optional</small></legend>
+        <label class="sr" for="tr">Personal trainer</label>
+        <select class="inp" id="tr"><option value="">No trainer, I’ll train on my own</option></select>
+      </fieldset>
+      <div>
+        <label class="check" style="align-items:flex-start;font-size:15px"><input type="checkbox" id="agree" style="margin-top:2px"><span>I’ve read the <a class="link" href="Main.dc.html#visit">gym rules</a> and membership terms.</span></label>
+      </div>
+    </form>
+  </main>
+  <aside class="sum" aria-label="Your membership">
+    <h2 class="dsp" style="font-size:34px">Your membership</h2>
+    <dl>
+      <div><dt>Plan</dt><dd id="sPlan"></dd></div>
+      <div><dt>Plan fee</dt><dd id="sFee"></dd></div>
+      <div><dt>Trainer</dt><dd id="sTr"></dd></div>
+      <div><dt>Trainer fee</dt><dd id="sTrFee"></dd></div>
+    </dl>
+    <div style="margin-top:8px;padding-top:18px;border-top:2px solid #1C1D1F;display:flex;justify-content:space-between;align-items:baseline;gap:12px"><span style="font-weight:700">Due on first visit</span><span class="dsp" style="font-size:40px" id="sTotal"></span></div>
+    <button type="submit" form="form" class="btn" id="go">Create my account</button>
+    <p class="err" id="err" role="alert" hidden></p>
+    <p style="margin:12px 0 0;font-size:14px;color:#55544F">Pay by cash, card or bank transfer at the desk.</p>
+  </aside>
+</div>
+<script>
+(async function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var set = { monthly_fee: 5000, quarterly_fee: 13500, yearly_fee: 48000, pt_fee: 8000 };
+  var plan = 'Quarterly', trainers = [];
+  var PLANS = [
+    ['Monthly', 'per month', 'Pay as you go'],
+    ['Quarterly', 'every 3 months', 'Rs 500 less a month'],
+    ['Yearly', 'per year', 'Lowest monthly cost']
+  ];
+
+  function drawPlans() {
+    PLANS[1][2] = 'Rs ' + Math.round(set.monthly_fee - set.quarterly_fee / 3).toLocaleString('en-US') + ' less a month';
+    $('plans').innerHTML = PLANS.map(function (p) {
+      var on = p[0] === plan;
+      return '<button type="button" role="radio" class="opt' + (on ? ' on' : '') + '" aria-checked="' + on + '" data-plan="' + p[0] + '"><span class="rd" aria-hidden="true"></span><b>' + p[0] + '</b><span class="pr">' + ZOR.rs(ZOR.planFee(set, p[0])) + '</span><span class="nt">' + p[1] + '</span><span class="nt" style="margin-top:8px;color:#CFCDC6">' + p[2] + '</span></button>';
+    }).join('');
+  }
+  function summary() {
+    var t = trainers.find(function (x) { return x.id === $('tr').value; });
+    var months = ZOR.MONTHS[plan], fee = ZOR.planFee(set, plan), tf = t ? set.pt_fee * months : 0;
+    $('sPlan').textContent = plan;
+    $('sFee').textContent = ZOR.rs(fee);
+    $('sTr').textContent = t ? t.full_name : 'None';
+    $('sTrFee').textContent = t ? ZOR.rs(tf) : 'Rs 0';
+    $('sTotal').textContent = ZOR.rs(fee + tf);
+  }
+
+  $('plans').addEventListener('click', function (e) { var b = e.target.closest('[data-plan]'); if (b) { plan = b.dataset.plan; drawPlans(); summary(); } });
+  $('tr').addEventListener('change', summary);
+  drawPlans(); summary();
+
+  // Live prices and trainers from the database
+  try {
+    set = await ZOR.settings();
+    $('ptNote').textContent = 'optional, ' + ZOR.rs(set.pt_fee) + ' a month';
+    var r = await ZOR.sb().rpc('trainer_list');
+    trainers = r.data || [];
+    $('tr').insertAdjacentHTML('beforeend', trainers.map(function (t) {
+      return '<option value="' + t.id + '">' + ZOR.esc(t.full_name + (t.specialty ? ', ' + t.specialty.toLowerCase() : '')) + '</option>';
+    }).join(''));
+    drawPlans(); summary();
+  } catch (e) { /* page still works with the default prices */ }
+
+  function showErr(msg) { $('err').textContent = msg; $('err').hidden = !msg; }
+  $('form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var body = { full_name: $('nm').value.trim(), phone: $('ph').value.trim(), email: $('em').value.trim(), password: $('pw').value, plan: plan, trainer_id: $('tr').value || null, agreed: $('agree').checked };
+    if (!body.full_name) { showErr('Enter your full name.'); return $('nm').focus(); }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)) { showErr('Enter a valid email address.'); return $('em').focus(); }
+    if (body.password.length < 8) { showErr('Your password needs at least 8 characters.'); return $('pw').focus(); }
+    if (!body.agreed) { showErr('Tick the box to confirm you’ve read the gym rules.'); return $('agree').focus(); }
+    showErr('');
+    var btn = $('go'); ZOR.busy(btn, true, 'Creating your account…');
+    try {
+      await ZOR.fn('signup', body);
+      localStorage.setItem('zor.remember', 'yes'); ZOR.reset();
+      var r = await ZOR.sb().auth.signInWithPassword({ email: body.email, password: body.password });
+      if (r.error) throw r.error;
+      location.href = 'member.html';
+    } catch (err) { showErr(ZOR.errText(err)); ZOR.busy(btn, false); }
+  });
+})();
+</script>
+</body>
+</html>

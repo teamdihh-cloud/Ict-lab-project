@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · ZOR Fitness</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=Big+Shoulders+Display:wght@700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<style>
+.mcols{grid-template-columns:minmax(180px,2fr) 120px 110px 130px 110px 100px minmax(190px,auto)}
+.scols{grid-template-columns:minmax(170px,1.6fr) 130px 100px 70px 100px 90px 110px 80px minmax(230px,auto)}
+.dcols{grid-template-columns:minmax(170px,2fr) 110px 120px 90px 110px minmax(250px,auto)}
+.acols{grid-template-columns:minmax(170px,2fr) 110px 100px auto}
+.pcols{grid-template-columns:minmax(150px,2fr) 110px 120px 100px}
+.acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.pie{width:150px;height:150px;border-radius:50%;flex:none}
+.heat{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.heat div{aspect-ratio:1/1;max-height:44px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+.scroll-x{overflow-x:auto}
+.scroll-x>.tbl{min-width:900px}.scroll-x>.tbl.wt{min-width:1100px}
+@media (max-width:760px){.scroll-x>.tbl,.scroll-x>.tbl.wt{min-width:0}.tr.wide{grid-template-columns:minmax(0,1fr) auto!important}.tr.wide .hide-sm{display:none}.tr.wide .acts{grid-column:1/-1;justify-content:flex-start}}
+</style>
+<script src="js/supabase.js"></script>
+<script src="js/api.js"></script>
+</head>
+<body>
+<div class="app">
+  <aside class="side" aria-label="Admin sections">
+    <a href="Main.dc.html" class="brand"><img src="assets/2ecb36a5ff3ed4bd65f2ed6cc2c1e0f9.png" alt=""><img src="assets/3b05b274d574e26800bcb15061b088e2.png" alt="ZOR Fitness home"></a>
+    <div class="side-note">Admin panel</div>
+    <nav id="nav" style="display:contents"></nav>
+    <button type="button" class="nav out" data-act="logout"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>Log out</button>
+  </aside>
+  <main class="body">
+    <div class="top">
+      <div><div class="lab" id="today"></div><h1 class="ttl" id="title" style="margin-top:4px">Overview</h1></div>
+      <div class="row" style="gap:12px">
+        <form class="search" id="qs" role="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E8D87" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="inp" id="qsi" aria-label="Search members" placeholder="Search members…"></form>
+        <button type="button" class="icon-btn" data-act="tab" data-id="defaulters" aria-label="Fee defaulters" id="bell"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg><span class="dot" hidden></span></button>
+        <div class="who"><div><div class="nm" id="meName">Admin</div><div class="rl">Owner</div></div><span class="avatar" id="meIni">A</span></div>
+      </div>
+    </div>
+    <div id="view"><div class="loading">Loading the gym’s data…</div></div>
+  </main>
+</div>
+<script>
+(async function () {
+  var Z = ZOR, esc = Z.esc, rs = Z.rs;
+  var me;
+  try { me = await Z.guard('admin'); } catch (e) { return; }
+  document.getElementById('meName').textContent = me.full_name;
+  document.getElementById('meIni').textContent = Z.ini(me.full_name);
+  document.getElementById('today').textContent = Z.longToday();
+
+  var S = { tab: 'overview', q: '', filter: 'all', attMode: 'members', attDay: 0, year: +Z.today().slice(0, 4) };
+  var D = { set: null, members: [], staff: [], payments: [], att: [] };
+  var TODAY = Z.today(), MONTH = TODAY.slice(0, 7);
+
+  var NAV = [
+    ['overview', 'Overview', 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z'],
+    ['members', 'Members', 'M9 7a3 3 0 1 0 0 .01M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17 11a3 3 0 1 0 0-6M21 20c0-2.5-1.5-4.6-3.6-5.5'],
+    ['defaulters', 'Fee defaulters', 'M12 3l10 18H2zM12 10v5M12 18v.01'],
+    ['staff', 'Staff and payroll', 'M3 7h18v12H3zM8 7V5h8v2M3 12h18'],
+    ['attendance', 'Attendance', 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4M8 14l2 2 4-4'],
+    ['earnings', 'Earnings', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
+    ['settings', 'Settings', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z']
+  ];
+
+  async function load() {
+    var since = Z.addDays(TODAY, -45);
+    var r = await Promise.all([
+      Z.settings(),
+      Z.sb().from('members').select('*').order('code'),
+      Z.sb().from('staff').select('*').order('code'),
+      Z.sb().from('payments').select('*').order('paid_on', { ascending: false }).order('id', { ascending: false }),
+      Z.sb().from('attendance').select('*').gte('day', since)
+    ]);
+    for (var i = 1; i < r.length; i++) if (r[i].error) throw r[i].error;
+    D.set = r[0]; D.members = r[1].data; D.staff = r[2].data; D.payments = r[3].data; D.att = r[4].data;
+  }
+
+  // Derived data
+  function staffName(id) { var s = D.staff.find(function (x) { return x.id === id; }); return s ? s.full_name : ''; }
+  function mem() {
+    return D.members.map(function (m) { return Object.assign({}, m, { f: Z.feeStatus(D.set, m), trainer: staffName(m.trainer_id) }); });
+  }
+  function defs() { return mem().filter(function (m) { return m.f.s === 'def'; }).sort(function (a, b) { return b.f.overdue - a.f.overdue; }); }
+  function absences(staffId) { return D.att.filter(function (a) { return a.staff_id === staffId && !a.present && a.day.slice(0, 7) === MONTH; }).length; }
+  function pay(s) { var absent = absences(s.id), ded = Math.round(s.base_salary / 26 * absent); return { absent: absent, ded: ded, net: s.base_salary - ded + s.bonus }; }
+  function find(id) { return mem().find(function (m) { return m.id === id; }); }
+
+  // Shell
+  function drawNav() {
+    var n = defs().length;
+    document.getElementById('nav').innerHTML = NAV.map(function (x) {
+      return '<button type="button" class="nav' + (S.tab === x[0] ? ' on' : '') + '" data-act="tab" data-id="' + x[0] + '"' + (S.tab === x[0] ? ' aria-current="page"' : '') + '><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + x[2] + '"/></svg><span>' + x[1] + '</span>' + (x[0] === 'defaulters' && n ? '<span class="count">' + n + '</span>' : '') + '</button>';
+    }).join('');
+    document.querySelector('#bell .dot').hidden = !n;
+    document.getElementById('bell').setAttribute('aria-label', n ? 'Fee defaulters: ' + n : 'Fee defaulters: none');
+    document.getElementById('title').textContent = NAV.find(function (x) { return x[0] === S.tab; })[1];
+  }
+  function draw() {
+    drawNav();
+    document.getElementById('view').innerHTML = VIEWS[S.tab]();
+    if (S.tab === 'members') drawMemberRows();
+  }
+
+  function kpi(label, value, note, color) {
+    return '<div class="card kpi"><div class="lab">' + label + '</div><div class="big" style="color:' + (color || '#F1F0EC') + '">' + value + '</div><div class="note">' + note + '</div></div>';
+  }
+  function nameCell(name, sub) { return '<div class="cell-name"><span class="ini">' + esc(Z.ini(name)) + '</span><div style="min-width:0"><b style="display:block">' + esc(name) + '</b>' + (sub ? '<span class="dim" style="font-size:12px">' + esc(sub) + '</span>' : '') + '</div></div>'; }
+  function badge(f) { return '<span class="badge ' + f.cls + '">' + f.label + '</span>'; }
+
+  var VIEWS = {};
+
+  VIEWS.overview = function () {
+    var M = mem(), dl = defs(), owed = dl.reduce(function (a, m) { return a + m.f.owed; }, 0);
+    var monthPay = D.payments.filter(function (p) { return p.paid_on.slice(0, 7) === MONTH; });
+    var monthTotal = monthPay.reduce(function (a, p) { return a + p.amount; }, 0);
+    var newThisMonth = M.filter(function (m) { return m.join_date.slice(0, 7) === MONTH; }).length;
+    var trainers = D.staff.filter(function (s) { return /trainer/i.test(s.role_title); }).length;
+    var inToday = D.att.filter(function (a) { return a.member_id && a.present && a.day === TODAY; }).length;
+    var pc = { Monthly: 0, Quarterly: 0, Yearly: 0 }; M.forEach(function (m) { pc[m.plan]++; });
+    var tot = M.length || 1, cols = { Monthly: '#C9A45C', Quarterly: '#E6E5DF', Yearly: '#4A4B50' }, acc = 0;
+    var stops = Object.keys(pc).map(function (k) { var a = acc; acc += pc[k] / tot * 360; return cols[k] + ' ' + a + 'deg ' + acc + 'deg'; }).join(',');
+    var byId = {}; D.members.forEach(function (m) { byId[m.id] = m; });
+    return '<div class="grid gk">' +
+        kpi('Total members', M.length, newThisMonth + ' joined this month') +
+        kpi('Active members', M.length - dl.length, 'fees paid or due soon', '#7FD39A') +
+        kpi('Fee defaulters', dl.length, rs(owed) + ' outstanding', '#F48C82') +
+        kpi('Staff', D.staff.length, trainers + ' trainers, ' + (D.staff.length - trainers) + ' others') +
+        kpi('Earnings this month', rs(monthTotal), monthPay.length + ' payments, ' + inToday + ' check-ins today', '#C9A45C') +
+      '</div>' +
+      '<div class="grid g21" style="margin-top:16px">' +
+        '<div class="card flush"><div class="card-head"><h2 class="h2">Needs attention</h2><button type="button" class="btn sm" data-act="tab" data-id="defaulters">See all defaulters</button></div>' +
+          (dl.length ? dl.slice(0, 5).map(function (m) {
+            return '<div class="tr rowdef clickable" style="grid-template-columns:minmax(0,1fr) auto auto" data-act="def" data-id="' + m.id + '" tabindex="0" role="button" aria-label="Open ' + esc(m.full_name) + ', fee defaulter">' + nameCell(m.full_name, m.plan + ', last paid ' + Z.fmt(m.last_payment)) + '<span class="hide-sm" style="color:#F48C82;font-weight:600">' + m.f.overdue + ' days overdue</span><span style="font-weight:700">' + rs(m.f.owed) + '</span></div>';
+          }).join('') : '<div class="empty">No defaulters. Every member is paid up.</div>') +
+        '</div>' +
+        '<div class="card"><h2 class="h2">Members by plan</h2><div class="row" style="gap:24px;margin-top:18px;flex-wrap:nowrap"><div class="pie" style="background:conic-gradient(' + stops + ')" role="img" aria-label="Monthly ' + pc.Monthly + ', quarterly ' + pc.Quarterly + ', yearly ' + pc.Yearly + '"></div><div class="stack" style="gap:10px;flex:1">' +
+          Object.keys(pc).map(function (k) { return '<div class="between" style="font-size:14px"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:' + cols[k] + ';margin-right:8px"></i>' + k + '</span><b>' + pc[k] + '</b></div>'; }).join('') +
+        '</div></div></div>' +
+      '</div>' +
+      '<div class="card flush" style="margin-top:16px"><div class="card-head"><h2 class="h2">Recent payments</h2><button type="button" class="btn sm" data-act="tab" data-id="earnings">See earnings</button></div>' +
+        '<div class="tr th pcols wide"><span>Member</span><span class="hide-sm">Plan</span><span class="hide-sm">Date</span><span style="text-align:right">Amount</span></div>' +
+        (D.payments.slice(0, 6).map(function (p) { var m = byId[p.member_id]; return '<div class="tr pcols wide">' + nameCell(m ? m.full_name : 'Removed member', p.method) + '<span class="hide-sm">' + p.plan + (p.with_trainer ? ' + trainer' : '') + '</span><span class="hide-sm">' + Z.fmt(p.paid_on) + '</span><span style="text-align:right;font-weight:600">' + rs(p.amount) + '</span></div>'; }).join('') || '<div class="empty">No payments yet.</div>') +
+      '</div>';
+  };
+
+  VIEWS.members = function () {
+    var fl = [['all', 'All'], ['paid', 'Paid'], ['due', 'Due soon'], ['def', 'Defaulters']];
+    return '<div class="card flush">' +
+      '<div class="card-head"><div class="row"><div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E8D87" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="inp" id="mq" aria-label="Filter members" placeholder="Name, phone, plan or trainer" value="' + esc(S.q) + '"></div>' +
+        '<div class="chips" role="group" aria-label="Fee status">' + fl.map(function (f) { return '<button type="button" class="chip' + (S.filter === f[0] ? ' on' : '') + '" aria-pressed="' + (S.filter === f[0]) + '" data-act="filter" data-id="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div></div>' +
+        '<button type="button" class="btn bp" data-act="addMember">Add member</button></div>' +
+      '<div class="scroll-x"><div class="tbl"><div class="tr th mcols wide"><span>Member</span><span class="hide-sm">Phone</span><span class="hide-sm">Plan</span><span class="hide-sm">Trainer</span><span class="hide-sm">Last payment</span><span>Status</span><span style="text-align:right" class="hide-sm">Actions</span></div><div id="mrows"></div></div></div>' +
+      '<div class="lab" id="mcount" style="padding:12px 18px;border-top:1px solid #313236"></div></div>';
+  };
+  function drawMemberRows() {
+    var q = S.q.trim().toLowerCase();
+    var rows = mem().filter(function (m) {
+      return (S.filter === 'all' || m.f.s === S.filter) && (!q || [m.full_name, m.phone, m.plan, m.trainer, m.code, m.email].join(' ').toLowerCase().indexOf(q) >= 0);
+    });
+    document.getElementById('mrows').innerHTML = rows.map(function (m) {
+      var d = m.f.s === 'def';
+      return '<div class="tr mcols wide' + (d ? ' rowdef clickable' : '') + '"' + (d ? ' data-act="def" data-id="' + m.id + '" title="Open fee details"' : '') + '>' +
+        nameCell(m.full_name, m.code) + '<span class="hide-sm">' + esc(m.phone || 'None') + '</span><span class="hide-sm">' + m.plan + '</span><span class="hide-sm">' + esc(m.trainer || 'None') + '</span><span class="hide-sm">' + Z.fmt(m.last_payment) + '</span><span>' + badge(m.f) + '</span>' +
+        '<span class="acts"><button type="button" class="btn sm" data-act="payModal" data-id="' + m.id + '">Record payment</button><button type="button" class="btn sm" data-act="editMember" data-id="' + m.id + '">Edit</button><button type="button" class="btn sm bd" data-act="removeMember" data-id="' + m.id + '">Remove</button></span></div>';
+    }).join('') || '<div class="empty">' + (D.members.length ? 'No members match. Clear the search or pick another filter.' : 'No members yet. Add the first one.') + '</div>';
+    document.getElementById('mcount').textContent = 'Showing ' + rows.length + ' of ' + D.members.length + ' members';
+  }
+
+  VIEWS.defaulters = function () {
+    var dl = defs(), owed = dl.reduce(function (a, m) { return a + m.f.owed; }, 0);
+    return '<div class="grid gk">' + kpi('Defaulters', dl.length, 'unpaid for over ' + D.set.defaulter_days + ' days', '#F48C82') + kpi('Outstanding', rs(owed), 'across all defaulters', '#F48C82') + kpi('Longest overdue', dl.length ? dl[0].f.overdue + ' days' : 'None', dl.length ? dl[0].full_name : 'everyone is paid up') + '</div>' +
+      '<div class="card flush" style="margin-top:16px"><div class="card-head"><h2 class="h2">Fee defaulters</h2><span class="lab">Opening a defaulter sounds the alert</span></div>' +
+      '<div class="scroll-x"><div class="tbl"><div class="tr th dcols wide"><span>Member</span><span class="hide-sm">Plan</span><span class="hide-sm">Last payment</span><span class="hide-sm">Overdue</span><span class="hide-sm">Owed</span><span style="text-align:right">Actions</span></div>' +
+      (dl.map(function (m) {
+        return '<div class="tr dcols wide rowdef">' + nameCell(m.full_name, m.phone || m.code) + '<span class="hide-sm">' + m.plan + '</span><span class="hide-sm">' + Z.fmt(m.last_payment) + '</span><span class="hide-sm" style="color:#F48C82;font-weight:600">' + m.f.overdue + ' days</span><span class="hide-sm" style="font-weight:700">' + rs(m.f.owed) + '</span>' +
+          '<span class="acts"><button type="button" class="btn sm" data-act="def" data-id="' + m.id + '">Details</button>' + (m.phone ? '<a class="btn sm bw" target="_blank" rel="noopener" href="' + remind(m) + '">WhatsApp</a>' : '') + '<button type="button" class="btn sm bp" data-act="payModal" data-id="' + m.id + '">Mark as paid</button></span></div>';
+      }).join('') || '<div class="empty">No defaulters. Every member is paid up.</div>') + '</div></div></div>';
+  };
+  function remind(m) { return Z.wa(m.phone, 'Assalam o Alaikum ' + m.full_name.split(' ')[0] + ', this is ' + D.set.gym_name + '. Your ' + m.plan.toLowerCase() + ' fee of ' + rs(m.f.owed) + ' is ' + m.f.overdue + ' days overdue. Please clear it at the front desk on your next visit. Thank you.'); }
+
+  VIEWS.staff = function () {
+    var rows = D.staff.map(function (s) { return Object.assign({}, s, pay(s)); });
+    var total = rows.reduce(function (a, s) { return a + s.net; }, 0), paid = rows.filter(function (s) { return s.paid; }).reduce(function (a, s) { return a + s.net; }, 0);
+    return '<div class="grid gk">' + kpi('Payroll this month', rs(total), D.staff.length + ' staff') + kpi('Paid', rs(paid), rows.filter(function (s) { return s.paid; }).length + ' people', '#7FD39A') + kpi('Still to pay', rs(total - paid), rows.filter(function (s) { return !s.paid; }).length + ' people', '#EFC65A') + '</div>' +
+      '<div class="card flush" style="margin-top:16px"><div class="card-head"><h2 class="h2">Staff and payroll</h2><button type="button" class="btn bp" data-act="addStaff">Add staff member</button></div>' +
+      '<div class="scroll-x"><div class="tbl wt"><div class="tr th scols wide"><span>Staff member</span><span class="hide-sm">Role</span><span class="hide-sm">Base</span><span class="hide-sm">Absent</span><span class="hide-sm">Deduction</span><span class="hide-sm">Bonus</span><span class="hide-sm">Net pay</span><span class="hide-sm">Status</span><span style="text-align:right">Actions</span></div>' +
+      rows.map(function (s) {
+        var self = s.user_id === me.id;
+        return '<div class="tr scols wide">' + nameCell(s.full_name, s.code + (s.email ? ', ' + s.email : '')) + '<span class="hide-sm">' + esc(s.role_title) + '</span><span class="hide-sm">' + rs(s.base_salary) + '</span><span class="hide-sm">' + s.absent + (s.absent === 1 ? ' day' : ' days') + '</span><span class="hide-sm">' + (s.ded ? '−' + rs(s.ded) : 'Rs 0') + '</span><span class="hide-sm">' + rs(s.bonus) + '</span><span class="hide-sm" style="font-weight:700">' + rs(s.net) + '</span><span class="hide-sm"><span class="badge ' + (s.paid ? 'b-paid' : 'b-due') + '">' + (s.paid ? 'Paid' : 'Unpaid') + '</span></span>' +
+          '<span class="acts"><button type="button" class="btn sm" data-act="slip" data-id="' + s.id + '">Payslip</button><button type="button" class="btn sm" data-act="togglePaid" data-id="' + s.id + '">' + (s.paid ? 'Mark unpaid' : 'Mark paid') + '</button><button type="button" class="btn sm" data-act="editStaff" data-id="' + s.id + '">Edit</button>' +
+          (self ? '' : '<button type="button" class="btn sm bd" data-act="removeStaff" data-id="' + s.id + '">Remove</button>') + '</span></div>';
+      }).join('') + '</div></div></div>';
+  };
+
+  VIEWS.attendance = function () {
+    var day = Z.addDays(TODAY, -S.attDay), isM = S.attMode === 'members';
+    var people = isM ? mem() : D.staff;
+    var key = isM ? 'member_id' : 'staff_id';
+    var recs = {}; D.att.forEach(function (a) { if (a[key] && a.day === day) recs[a[key]] = a; });
+    var present = people.filter(function (p) { return recs[p.id] && recs[p.id].present; }).length;
+    var chips = []; for (var i = 0; i < 14; i++) { var d = Z.addDays(TODAY, -i); chips.push('<button type="button" class="chip' + (i === S.attDay ? ' on' : '') + '" data-act="attDay" data-id="' + i + '">' + (i === 0 ? 'Today' : Z.fmt(d, { weekday: 'short', day: 'numeric', month: 'short', year: undefined })) + '</button>'); }
+    // last 5 weeks
+    var start = Z.addDays(TODAY, -Z.weekday(TODAY) - 28), heat = '';
+    for (var j = 0; j < 35; j++) {
+      var t = Z.addDays(start, j);
+      if (t > TODAY) { heat += '<div style="border:1px dashed #34353A"></div>'; continue; }
+      var c = D.att.filter(function (a) { return a[key] && a.day === t && a.present; }).length, r = Math.min(1, c / (people.length || 1));
+      heat += '<div title="' + Z.fmt(t) + ': ' + c + ' present" style="background:rgba(201,164,92,' + (0.06 + r * 0.9).toFixed(2) + ');color:' + (r > 0.55 ? '#1C1D1F' : '#F1F0EC') + (t === TODAY ? ';box-shadow:inset 0 0 0 2px #F1F0EC' : '') + '">' + +t.slice(8) + '</div>';
+    }
+    return '<div class="row" style="justify-content:space-between;margin-bottom:16px"><div class="chips" role="group" aria-label="Who"><button type="button" class="chip' + (isM ? ' on' : '') + '" data-act="attMode" data-id="members">Members</button><button type="button" class="chip' + (!isM ? ' on' : '') + '" data-act="attMode" data-id="staff">Staff</button></div></div>' +
+      '<div class="chips" style="margin-bottom:16px" role="group" aria-label="Day">' + chips.join('') + '</div>' +
+      '<div class="grid g21"><div class="card flush"><div class="card-head"><h2 class="h2">' + (S.attDay === 0 ? 'Today' : Z.fmt(day, { weekday: 'long', day: 'numeric', month: 'long' })) + '</h2><span class="lab">' + present + ' of ' + people.length + ' present</span></div>' +
+      '<div class="tr th acols"><span>Name</span><span>Check-in</span><span>Status</span><span style="text-align:right">Change</span></div>' +
+      people.map(function (p) {
+        var a = recs[p.id], pres = a && a.present, d = isM && p.f.s === 'def';
+        return '<div class="tr acols' + (d ? ' rowdef' : '') + '">' + nameCell(p.full_name, d ? 'Fee defaulter' : (isM ? p.code : p.role_title)) + '<span>' + (pres && a.check_in ? Z.time12(a.check_in) : '—') + '</span><span><span class="badge ' + (pres ? 'b-paid' : a ? 'b-def' : 'b-off') + '">' + (pres ? 'Present' : a ? 'Absent' : 'Not in') + '</span></span><span class="acts">' +
+          (pres ? '<button type="button" class="btn sm" data-act="markAbsent" data-id="' + p.id + '">Mark absent</button>' : '<button type="button" class="btn sm bp" data-act="markPresent" data-id="' + p.id + '">Mark present</button>') + '</span></div>';
+      }).join('') + '</div>' +
+      '<div class="card"><h2 class="h2">Last 5 weeks</h2><p class="lab" style="margin:6px 0 14px">Share of ' + (isM ? 'members' : 'staff') + ' present each day</p><div class="cal-head"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div><div class="heat">' + heat + '</div></div></div>';
+  };
+
+  VIEWS.earnings = function () {
+    var y = String(S.year), set = D.set;
+    var years = {}; D.payments.forEach(function (p) { years[p.paid_on.slice(0, 4)] = (years[p.paid_on.slice(0, 4)] || 0) + p.amount; });
+    years[TODAY.slice(0, 4)] = years[TODAY.slice(0, 4)] || 0;
+    var mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var months = mo.map(function () { return { m: 0, t: 0 }; });
+    D.payments.forEach(function (p) {
+      if (p.paid_on.slice(0, 4) !== y) return;
+      var pt = p.with_trainer ? Math.min(p.amount, set.pt_fee * (Z.MONTHS[p.plan] || 1)) : 0;
+      var k = +p.paid_on.slice(5, 7) - 1; months[k].t += pt; months[k].m += p.amount - pt;
+    });
+    var max = Math.max.apply(null, months.map(function (x) { return x.m + x.t; }).concat([1]));
+    var total = years[y] || 0, best = months.reduce(function (b, x, i) { return x.m + x.t > b.v ? { v: x.m + x.t, i: i } : b; }, { v: 0, i: -1 });
+    var ys = Object.keys(years).sort(), ymax = Math.max.apply(null, ys.map(function (k) { return years[k]; }).concat([1]));
+    var short = function (n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1000 ? Math.round(n / 1000) + 'k' : String(n); };
+    return '<div class="chips" style="margin-bottom:16px" role="group" aria-label="Year">' + ys.map(function (k) { return '<button type="button" class="chip' + (k === y ? ' on' : '') + '" data-act="year" data-id="' + k + '">' + k + '</button>'; }).join('') + '</div>' +
+      '<div class="grid gk">' + kpi('Earned in ' + y, rs(total), D.payments.filter(function (p) { return p.paid_on.slice(0, 4) === y; }).length + ' payments', '#C9A45C') + kpi('Best month', best.i < 0 ? 'None' : mo[best.i], best.i < 0 ? 'no payments yet' : rs(best.v)) + kpi('Since opening', rs(D.payments.reduce(function (a, p) { return a + p.amount; }, 0)), 'all recorded payments') + '</div>' +
+      '<div class="card" style="margin-top:16px"><h2 class="h2">Monthly earnings, ' + y + '</h2><div class="bars">' + months.map(function (x, i) {
+        var h = Math.round((x.m + x.t) / max * 170);
+        return '<div class="col" title="' + mo[i] + ': memberships ' + rs(x.m) + ', trainers ' + rs(x.t) + '"><span class="v">' + (x.m + x.t ? short(x.m + x.t) : '') + '</span><div class="stk" style="height:' + h + 'px"><div style="height:' + (x.m + x.t ? x.m / (x.m + x.t) * 100 : 0) + '%;background:#C9A45C"></div><div style="flex:1;background:#E6E5DF"></div></div><span class="m">' + mo[i] + '</span></div>';
+      }).join('') + '</div><div class="legend"><span><i style="background:#C9A45C"></i>Memberships</span><span><i style="background:#E6E5DF"></i>Personal trainers</span></div></div>' +
+      '<div class="card" style="margin-top:16px"><h2 class="h2">Income by year</h2><div class="bars" style="height:200px">' + ys.map(function (k) {
+        return '<div class="col" title="' + k + ': ' + rs(years[k]) + '"><span class="v" style="' + (k === y ? 'color:#E2C27F' : '') + '">' + short(years[k]) + '</span><div class="stk" style="height:' + Math.round(years[k] / ymax * 150) + 'px;background:' + (k === y ? '#C9A45C' : '#4A4B50') + '"></div><span class="m">' + k + '</span></div>';
+      }).join('') + '</div></div>';
+  };
+
+  VIEWS.settings = function () {
+    var s = D.set;
+    var f = function (id, label, val, type, hint) { return '<div><label class="lbl" for="' + id + '">' + label + (hint ? ' <span class="hint">' + hint + '</span>' : '') + '</label><input class="inp" id="' + id + '" name="' + id + '" type="' + (type || 'text') + '" value="' + esc(val) + '"' + (type === 'number' ? ' min="0" step="1"' : '') + ' required></div>'; };
+    return '<div class="grid g2" style="align-items:start">' +
+      '<form class="card stack" id="setForm"><h2 class="h2">Gym settings</h2>' +
+        f('gym_name', 'Gym name', s.gym_name) + f('whatsapp', 'Front desk WhatsApp', s.whatsapp, 'tel') +
+        '<div class="grid g2">' + f('monthly_fee', 'Monthly fee', s.monthly_fee, 'number', 'Rs') + f('quarterly_fee', 'Quarterly fee', s.quarterly_fee, 'number', 'Rs') + f('yearly_fee', 'Yearly fee', s.yearly_fee, 'number', 'Rs') + f('pt_fee', 'Trainer fee', s.pt_fee, 'number', 'Rs a month') + '</div>' +
+        f('defaulter_days', 'Grace period before someone is a defaulter', s.defaulter_days, 'number', 'days') +
+        '<label class="check"><input type="checkbox" id="sound_on"' + (s.sound_on ? ' checked' : '') + '> Beep when a fee defaulter is opened</label>' +
+        '<div class="row"><button class="btn bp" type="submit">Save settings</button><button class="btn" type="button" data-act="testAlarm">Test the defaulter alert</button></div></form>' +
+      '<div class="stack"><form class="card stack" id="pwForm"><h2 class="h2">Your account</h2><div class="ro" style="border-top:0;padding-top:0"><span class="muted">Name</span><span>' + esc(me.full_name) + '</span></div><div class="ro"><span class="muted">Email</span><span>' + esc(me.email) + '</span></div>' +
+        '<div><label class="lbl" for="npw">New password <span class="hint">at least 8 characters</span></label><input class="inp" id="npw" type="password" minlength="8" autocomplete="new-password"></div><div><button class="btn" type="submit">Change password</button></div></form>' +
+      '<div class="card"><h2 class="h2">Data</h2><p class="muted" style="margin:8px 0 14px">Everything here is stored in Supabase. Download the member list as a spreadsheet.</p><button type="button" class="btn" data-act="csv">Download members (CSV)</button></div></div></div>';
+  };
+
+  // Modals
+  function trainerOptions(sel) {
+    return '<option value="">No trainer</option>' + D.staff.filter(function (s) { return /trainer/i.test(s.role_title); }).map(function (s) { return '<option value="' + s.id + '"' + (s.id === sel ? ' selected' : '') + '>' + esc(s.full_name) + '</option>'; }).join('');
+  }
+  function planOptions(sel) { return ['Monthly', 'Quarterly', 'Yearly'].map(function (p) { return '<option' + (p === sel ? ' selected' : '') + '>' + p + '</option>'; }).join(''); }
+  function input(id, label, val, type, extra) { return '<div><label class="lbl" for="' + id + '">' + label + '</label><input class="inp" id="' + id + '" name="' + id + '" type="' + (type || 'text') + '" value="' + esc(val == null ? '' : val) + '"' + (extra || '') + '></div>'; }
+  function formModal(title, sub, fields, submitLabel, onSubmit) {
+    var ov = Z.openModal('<h2 class="h2" id="mt" style="font-size:22px">' + title + '</h2>' + (sub ? '<p class="muted" style="margin:0">' + sub + '</p>' : '') +
+      '<form novalidate>' + fields + '<p class="err" role="alert" hidden></p><div class="actions"><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn bp">' + submitLabel + '</button></div></form>');
+    var form = ov.querySelector('form'), err = ov.querySelector('.err'), btn = ov.querySelector('[type=submit]');
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault(); err.hidden = true;
+      var v = {}; new FormData(form).forEach(function (val, k) { v[k] = typeof val === 'string' ? val.trim() : val; });
+      form.querySelectorAll('input[type=checkbox]').forEach(function (c) { v[c.name] = c.checked; });
+      Z.busy(btn, true);
+      try { await onSubmit(v); Z.closeModal(); } catch (x) { err.textContent = Z.errText(x); err.hidden = false; Z.busy(btn, false); }
+    });
+  }
+
+  function addMember() {
+    formModal('Add member', 'Creates the member in the database. Add an email and password to give them a member login.',
+      input('full_name', 'Full name', '', 'text', ' required autofocus') +
+      '<div class="grid g2">' + input('phone', 'Phone', '', 'tel', ' placeholder="03XX XXXXXXX"') + '<div><label class="lbl" for="plan">Plan</label><select class="inp" id="plan" name="plan">' + planOptions('Monthly') + '</select></div></div>' +
+      '<div><label class="lbl" for="trainer_id">Personal trainer</label><select class="inp" id="trainer_id" name="trainer_id">' + trainerOptions('') + '</select></div>' +
+      '<div class="grid g2">' + input('email', 'Login email <span class="hint">optional</span>', '', 'email', ' autocomplete="off"') + input('password', 'Login password <span class="hint">8+ characters</span>', '', 'password', ' autocomplete="new-password"') + '</div>' +
+      '<label class="check"><input type="checkbox" name="paid_now" checked> First payment received today</label>' +
+      '<div><label class="lbl" for="method">Paid by</label><select class="inp" id="method" name="method"><option>Cash</option><option>Card</option><option>Bank transfer</option><option>JazzCash</option><option>Easypaisa</option></select></div>',
+      'Add member', async function (v) {
+        if (!v.full_name) throw new Error("Enter the member's full name.");
+        if ((v.email && !v.password) || (!v.email && v.password)) throw new Error('For a login, fill in both the email and the password. Otherwise leave both empty.');
+        await Z.fn('admin-users', Object.assign({ action: 'create_member' }, v));
+        await refresh(); Z.toast(v.full_name + ' added');
+      });
+  }
+  function editMember(id) {
+    var m = find(id);
+    formModal('Edit ' + esc(m.full_name), m.code,
+      input('full_name', 'Full name', m.full_name, 'text', ' required') +
+      '<div class="grid g2">' + input('phone', 'Phone', m.phone, 'tel') + '<div><label class="lbl" for="plan">Plan</label><select class="inp" id="plan" name="plan">' + planOptions(m.plan) + '</select></div></div>' +
+      '<div><label class="lbl" for="trainer_id">Personal trainer</label><select class="inp" id="trainer_id" name="trainer_id">' + trainerOptions(m.trainer_id) + '</select></div>' +
+      '<div class="grid g2">' + input('goal_kg', 'Goal weight <span class="hint">kg</span>', m.goal_kg, 'number', ' step="0.1" min="0"') + input('last_payment', 'Last payment date', m.last_payment, 'date') + '</div>',
+      'Save changes', async function (v) {
+        if (!v.full_name) throw new Error("Enter the member's full name.");
+        var r = await Z.sb().from('members').update({ full_name: v.full_name, phone: v.phone || null, plan: v.plan, trainer_id: v.trainer_id || null, goal_kg: v.goal_kg ? Number(v.goal_kg) : null, last_payment: v.last_payment || null }).eq('id', id);
+        if (r.error) throw r.error;
+        await refresh(); Z.toast('Changes saved');
+      });
+  }
+  function confirmRemove(kind, id) {
+    var row = kind === 'member' ? find(id) : D.staff.find(function (s) { return s.id === id; });
+    var ov = Z.openModal('<h2 class="h2" id="mt" style="font-size:22px">Remove ' + esc(row.full_name) + '?</h2><p class="muted" style="margin:8px 0 0">' +
+      (kind === 'member' ? 'This deletes their membership, payments, attendance and workouts, and their login stops working.' : 'This deletes the staff record and their login. Their members keep their memberships but lose this trainer.') +
+      ' This can’t be undone.</p><p class="err" role="alert" hidden style="margin-top:12px"></p><div class="actions" style="margin-top:20px"><button type="button" class="btn" data-act="close">Keep ' + esc(row.full_name.split(' ')[0]) + '</button><button type="button" class="btn bdf" id="yes">Remove ' + kind + '</button></div>', { danger: true });
+    ov.querySelector('#yes').addEventListener('click', async function () {
+      Z.busy(this, true, 'Removing…');
+      try { await Z.fn('admin-users', { action: kind === 'member' ? 'delete_member' : 'delete_staff', id: id }); Z.closeModal(); await refresh(); Z.toast(row.full_name + ' removed'); }
+      catch (x) { var e = ov.querySelector('.err'); e.textContent = Z.errText(x); e.hidden = false; Z.busy(this, false); }
+    });
+  }
+  function payModal(id) {
+    var m = find(id);
+    formModal('Record payment', esc(m.full_name) + ', ' + m.plan + (m.trainer ? ' with ' + esc(m.trainer) : ''),
+      '<div class="grid g2">' + input('amount', 'Amount <span class="hint">Rs</span>', m.f.s === 'def' ? m.f.owed : m.f.period, 'number', ' min="1" step="1" required') + input('paid_on', 'Date', TODAY, 'date', ' required') + '</div>' +
+      '<div><label class="lbl" for="method">Paid by</label><select class="inp" id="method" name="method"><option>Cash</option><option>Card</option><option>Bank transfer</option><option>JazzCash</option><option>Easypaisa</option></select></div>' +
+      '<p class="muted" style="margin:0;font-size:13px">One ' + m.plan.toLowerCase() + ' period is ' + rs(m.f.period) + '. Their membership will run ' + (Z.MONTHS[m.plan] === 1 ? 'a month' : Z.MONTHS[m.plan] + ' months') + ' from this date.</p>',
+      'Mark as paid', async function (v) {
+        var amt = Math.round(Number(v.amount));
+        if (!(amt > 0)) throw new Error('Enter the amount received.');
+        var r = await Z.sb().from('payments').insert({ member_id: id, amount: amt, plan: m.plan, with_trainer: !!m.trainer_id, paid_on: v.paid_on, method: v.method });
+        if (r.error) throw r.error;
+        r = await Z.sb().from('members').update({ last_payment: v.paid_on }).eq('id', id);
+        if (r.error) throw r.error;
+        await refresh(); Z.toast(m.full_name + ' marked as paid: ' + rs(amt));
+      });
+  }
+  function openDefaulter(id) {
+    var m = find(id); if (!m) return;
+    Z.alarm(D.set.sound_on);
+    Z.openModal('<div class="between"><span class="badge b-def">Fee defaulter</span><span class="lab">' + esc(m.code) + '</span></div>' +
+      '<h2 class="ttl" id="mt" style="margin:14px 0 4px;font-size:40px">' + esc(m.full_name) + '</h2><p class="muted" style="margin:0 0 14px">' + esc(m.phone || 'No phone on file') + '</p>' +
+      '<div class="ro"><span class="muted">Plan</span><span>' + m.plan + (m.trainer ? ' with ' + esc(m.trainer) : '') + '</span></div>' +
+      '<div class="ro"><span class="muted">Last payment</span><span>' + Z.fmt(m.last_payment) + '</span></div>' +
+      '<div class="ro"><span class="muted">Fee was due</span><span>' + Z.fmt(m.f.due) + '</span></div>' +
+      '<div class="ro"><span class="muted">Overdue</span><span style="color:#F48C82;font-weight:700">' + m.f.overdue + ' days</span></div>' +
+      '<div class="ro" style="font-size:18px"><span style="font-weight:700">Owed</span><span style="font-weight:800">' + rs(m.f.owed) + '</span></div>' +
+      '<div class="actions" style="margin-top:20px"><button type="button" class="btn" data-act="close">Close</button>' + (m.phone ? '<a class="btn bw" target="_blank" rel="noopener" href="' + remind(m) + '">Send WhatsApp reminder</a>' : '') + '<button type="button" class="btn bp" data-act="payModal" data-id="' + m.id + '">Mark as paid</button></div>', { danger: true });
+  }
+  function staffForm(s) {
+    var isNew = !s; s = s || { full_name: '', role_title: 'Trainer', specialty: '', phone: '', years: '', base_salary: 60000, bonus: 0 };
+    formModal(isNew ? 'Add staff member' : 'Edit ' + esc(s.full_name), isNew ? 'Add an email and password to give them a staff login.' : s.code,
+      input('full_name', 'Full name', s.full_name, 'text', ' required autofocus') +
+      '<div class="grid g2">' + input('role_title', 'Role', s.role_title, 'text', ' list="roles"') + input('phone', 'Phone', s.phone, 'tel') + '</div>' +
+      '<datalist id="roles"><option>Trainer</option><option>Senior Trainer</option><option>Head Trainer</option><option>Front Desk</option><option>Cleaner</option><option>Gym Manager</option></datalist>' +
+      '<div class="grid g2">' + input('specialty', 'Specialty <span class="hint">trainers</span>', s.specialty) + input('years', 'Years coaching', s.years, 'number', ' min="0"') + '</div>' +
+      '<div class="grid g2">' + input('base_salary', 'Base salary <span class="hint">Rs a month</span>', s.base_salary, 'number', ' min="0" required') + input('bonus', 'Bonus this month <span class="hint">Rs</span>', s.bonus, 'number', ' min="0"') + '</div>' +
+      (isNew ? '<div class="grid g2">' + input('email', 'Login email <span class="hint">optional</span>', '', 'email', ' autocomplete="off"') + input('password', 'Login password <span class="hint">8+ characters</span>', '', 'password', ' autocomplete="new-password"') + '</div>' : ''),
+      isNew ? 'Add staff member' : 'Save changes', async function (v) {
+        if (!v.full_name) throw new Error("Enter the staff member's full name.");
+        if (isNew) {
+          if ((v.email && !v.password) || (!v.email && v.password)) throw new Error('For a login, fill in both the email and the password. Otherwise leave both empty.');
+          await Z.fn('admin-users', Object.assign({ action: 'create_staff' }, v));
+        } else {
+          var r = await Z.sb().from('staff').update({ full_name: v.full_name, role_title: v.role_title || 'Trainer', phone: v.phone || null, specialty: v.specialty || null, years: v.years ? Math.round(v.years) : null, base_salary: Math.round(v.base_salary) || 0, bonus: Math.round(v.bonus) || 0 }).eq('id', s.id);
+          if (r.error) throw r.error;
+        }
+        await refresh(); Z.toast(isNew ? v.full_name + ' added' : 'Changes saved');
+      });
+  }
+  function slip(id) {
+    var s = D.staff.find(function (x) { return x.id === id; }), p = pay(s);
+    var month = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'Asia/Karachi' });
+    var body = '<div class="between"><span class="lab">' + esc(D.set.gym_name) + ' payslip</span><span class="badge ' + (s.paid ? 'b-paid' : 'b-due') + '">' + (s.paid ? 'Paid' : 'Unpaid') + '</span></div>' +
+      '<h2 class="ttl" id="mt" style="margin:14px 0 4px;font-size:40px">' + esc(s.full_name) + '</h2><p class="muted" style="margin:0 0 14px">' + esc(s.role_title) + ', ' + esc(s.code) + ', ' + month + '</p>' +
+      '<div class="ro"><span class="muted">Base salary</span><span>' + rs(s.base_salary) + '</span></div>' +
+      '<div class="ro"><span class="muted">Absence deduction (' + p.absent + (p.absent === 1 ? ' day' : ' days') + ')</span><span>' + (p.ded ? '−' + rs(p.ded) : 'Rs 0') + '</span></div>' +
+      '<div class="ro"><span class="muted">Bonus</span><span>+' + rs(s.bonus) + '</span></div>' +
+      '<div class="ro" style="font-size:18px"><span style="font-weight:700">Net pay</span><span style="font-weight:800">' + rs(p.net) + '</span></div>';
+    var ov = Z.openModal(body + '<div class="actions" style="margin-top:20px"><button type="button" class="btn" data-act="close">Close</button><button type="button" class="btn bp" id="print">Print payslip</button></div>');
+    ov.querySelector('#print').addEventListener('click', function () {
+      var w = window.open('', '_blank'); if (!w) return Z.toast('Allow pop-ups to print the payslip', true);
+      w.document.write('<!doctype html><title>Payslip ' + esc(s.full_name) + '</title><style>body{font:15px/1.5 Arial,sans-serif;max-width:520px;margin:40px auto;color:#111}.ro{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid #ccc}.badge{font-weight:700}.ttl{font-size:30px;margin:12px 0 4px}.between{display:flex;justify-content:space-between}.muted,.lab{color:#555}</style>' + body + '<script>print()<\/script>');
+      w.document.close();
+    });
+  }
+  async function setAttendance(id, present) {
+    var isM = S.attMode === 'members', key = isM ? 'member_id' : 'staff_id', day = Z.addDays(TODAY, -S.attDay);
+    var now = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+    var r;
+    if (present) {
+      var row = { day: day, present: true, check_in: S.attDay === 0 ? now : null }; row[key] = id;
+      r = await Z.sb().from('attendance').upsert(row, { onConflict: key + ',day' });
+    } else if (isM) {
+      r = await Z.sb().from('attendance').delete().eq(key, id).eq('day', day);
+    } else {
+      var srow = { day: day, present: false, check_in: null }; srow[key] = id;
+      r = await Z.sb().from('attendance').upsert(srow, { onConflict: key + ',day' });
+    }
+    if (r.error) throw r.error;
+    if (present && isM) { var m = find(id); if (m && m.f.s === 'def') { Z.alarm(D.set.sound_on); Z.toast(m.full_name + ' is a fee defaulter and owes ' + rs(m.f.owed), true); } }
+    await refresh(true);
+  }
+  function csv() {
+    var rows = [['Code', 'Name', 'Phone', 'Email', 'Plan', 'Trainer', 'Joined', 'Last payment', 'Status', 'Owed']].concat(mem().map(function (m) { return [m.code, m.full_name, m.phone, m.email, m.plan, m.trainer, m.join_date, m.last_payment, m.f.label, m.f.owed]; }));
+    var text = rows.map(function (r) { return r.map(function (c) { c = c == null ? '' : String(c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = 'zor-members-' + TODAY + '.csv'; a.click();
+  }
+
+  async function refresh(quiet) {
+    try { await load(); draw(); }
+    catch (e) { if (!quiet) throw e; Z.toast(Z.errText(e), true); }
+  }
+
+  // One click handler for the whole page
+  document.addEventListener('click', async function (e) {
+    var el = e.target.closest('[data-act]'); if (!el) return;
+    var act = el.dataset.act, id = el.dataset.id;
+    if (el.tagName === 'A') return;
+    try {
+      switch (act) {
+        case 'tab': S.tab = id; draw(); window.scrollTo(0, 0); break;
+        case 'filter': S.filter = id; draw(); break;
+        case 'logout': Z.signOut(); break;
+        case 'close': Z.closeModal(); break;
+        case 'def': openDefaulter(id); break;
+        case 'addMember': addMember(); break;
+        case 'editMember': e.stopPropagation(); editMember(id); break;
+        case 'removeMember': e.stopPropagation(); confirmRemove('member', id); break;
+        case 'payModal': e.stopPropagation(); payModal(id); break;
+        case 'addStaff': staffForm(); break;
+        case 'editStaff': staffForm(D.staff.find(function (s) { return s.id === id; })); break;
+        case 'removeStaff': confirmRemove('staff', id); break;
+        case 'slip': slip(id); break;
+        case 'togglePaid':
+          var s = D.staff.find(function (x) { return x.id === id; });
+          el.disabled = true;
+          var r = await Z.sb().from('staff').update({ paid: !s.paid }).eq('id', id);
+          if (r.error) throw r.error;
+          await refresh(true); Z.toast(s.full_name + (s.paid ? ' marked unpaid' : ' marked paid')); break;
+        case 'attMode': S.attMode = id; draw(); break;
+        case 'attDay': S.attDay = +id; draw(); break;
+        case 'markPresent': el.disabled = true; await setAttendance(id, true); break;
+        case 'markAbsent': el.disabled = true; await setAttendance(id, false); break;
+        case 'year': S.year = +id; draw(); break;
+        case 'testAlarm': Z.alarm(document.getElementById('sound_on') ? document.getElementById('sound_on').checked : true); break;
+        case 'csv': csv(); break;
+      }
+    } catch (x) { el.disabled = false; Z.toast(Z.errText(x), true); }
+  });
+  // Keyboard access for clickable rows
+  document.addEventListener('keydown', function (e) {
+    var el = e.target.closest && e.target.closest('[role=button][data-act]');
+    if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); }
+  });
+  document.addEventListener('input', function (e) {
+    if (e.target.id === 'mq') { S.q = e.target.value; drawMemberRows(); }
+  });
+  document.getElementById('qs').addEventListener('submit', function (e) {
+    e.preventDefault(); S.q = document.getElementById('qsi').value; S.tab = 'members'; S.filter = 'all'; draw();
+    var i = document.getElementById('mq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);
+  });
+  document.addEventListener('submit', async function (e) {
+    if (e.target.id === 'setForm') {
+      e.preventDefault();
+      var f = e.target, btn = f.querySelector('[type=submit]'), n = function (k) { return Math.max(0, Math.round(Number(f.elements[k].value) || 0)); };
+      var upd = { gym_name: f.elements.gym_name.value.trim() || 'ZOR Fitness', whatsapp: f.elements.whatsapp.value.trim(), monthly_fee: n('monthly_fee'), quarterly_fee: n('quarterly_fee'), yearly_fee: n('yearly_fee'), pt_fee: n('pt_fee'), defaulter_days: Math.max(1, n('defaulter_days')), sound_on: document.getElementById('sound_on').checked, updated_at: new Date().toISOString() };
+      Z.busy(btn, true);
+      var r = await Z.sb().from('settings').update(upd).eq('id', 1);
+      Z.busy(btn, false);
+      if (r.error) return Z.toast(Z.errText(r.error), true);
+      await refresh(true); Z.toast('Settings saved');
+    }
+    if (e.target.id === 'pwForm') {
+      e.preventDefault();
+      var pw = document.getElementById('npw').value;
+      if (pw.length < 8) return Z.toast('The new password needs at least 8 characters.', true);
+      var u = await Z.sb().auth.updateUser({ password: pw });
+      if (u.error) return Z.toast(Z.errText(u.error), true);
+      document.getElementById('npw').value = ''; Z.toast('Password changed');
+    }
+  });
+
+  try { await load(); draw(); }
+  catch (e) { document.getElementById('view').innerHTML = '<div class="card empty">Couldn’t load the gym’s data. ' + esc(Z.errText(e)) + ' <button type="button" class="btn sm" onclick="location.reload()">Try again</button></div>'; }
+})();
+</script>
+</body>
+</html>
