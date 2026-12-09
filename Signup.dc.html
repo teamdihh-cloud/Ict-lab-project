@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZOR Fitness — Sign up</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&amp;family=Big+Shoulders+Display:wght@700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1C1D1F;font-family:Archivo,system-ui,sans-serif;font-size:16px;line-height:1.5;color:#F1F0EC;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:2px solid #E2C27F;outline-offset:3px}
+.dsp{font-family:"Big Shoulders Display",Impact,sans-serif;font-weight:800;text-transform:uppercase;line-height:.9;margin:0}
+.wrap{max-width:1160px;margin:0 auto;padding-left:clamp(20px,4vw,40px);padding-right:clamp(20px,4vw,40px)}
+.link{color:#E2C27F;text-underline-offset:3px}.link:hover{color:#F1F0EC}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:48px 72px;align-items:start;padding-top:56px;padding-bottom:96px}
+@media (max-width:960px){.layout{grid-template-columns:1fr}}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media (max-width:600px){.grid2{grid-template-columns:1fr}}
+.lbl{display:block;font-size:14px;font-weight:600;margin-bottom:8px}
+.hint{font-weight:400;color:#A3A29B}
+.inp{width:100%;height:50px;background:#26272A;border:1px solid #4A4B50;border-radius:3px;padding:0 14px;color:#F1F0EC;font:inherit;font-size:16px;outline:none;transition:border-color .15s}
+.inp::placeholder{color:#7F7E78}
+.inp:hover{border-color:#5E5F64}
+.inp:focus{border-color:#C9A45C;box-shadow:0 0 0 3px rgba(201,164,92,.25)}
+select.inp{appearance:none;-webkit-appearance:none;padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23CFCDC6' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend{padding:0}
+.step{display:flex;align-items:baseline;gap:14px;margin:0 0 20px;font-size:20px;font-weight:700;font-stretch:110%}
+.step span{font-family:"Big Shoulders Display",sans-serif;font-size:28px;color:#C9A45C;font-weight:800}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:720px){.plans{grid-template-columns:1fr}}
+.opt{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:18px 18px 20px;border-radius:4px;border:1.5px solid #3A3B40;background:#242528;color:#F1F0EC;font:inherit;cursor:pointer;transition:border-color .15s,background-color .15s}
+.opt:hover{border-color:#6A6B70}
+.opt.on{border-color:#C9A45C;background:#2B2A26}
+.opt .rd{position:absolute;top:18px;right:18px;width:20px;height:20px;border-radius:50%;border:2px solid #6A6B70;display:flex;align-items:center;justify-content:center}
+.opt.on .rd{border-color:#C9A45C}
+.opt.on .rd::after{content:"";width:10px;height:10px;border-radius:50%;background:#C9A45C}
+.opt b{font-size:17px}
+.opt .pr{font-family:"Big Shoulders Display",sans-serif;font-weight:800;font-size:34px;line-height:1;margin-top:10px}
+.opt .nt{font-size:14px;color:#A3A29B}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;border-radius:3px;font:inherit;font-weight:700;font-size:17px;text-decoration:none;background:#C9A45C;color:#1C1D1F;border:0;cursor:pointer;transition:background-color .15s}
+.btn:hover{background:#E2C27F}
+.sum{position:sticky;top:24px;background:#E6E5DF;color:#1C1D1F;border-radius:4px;padding:28px}
+.sum dl{margin:20px 0 0}
+.sum dl div{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #CFCEC7;font-size:15px}
+.sum dt{color:#55544F}.sum dd{margin:0;font-weight:700;text-align:right}
+.err{margin:10px 0 0;font-size:14px;color:#F07E73}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</helmet>
+<div>
+  <header style="border-bottom: 1px solid #3A3B40">
+    <div class="wrap" style="min-height: 68px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+      <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none"><img src="./assets/2ecb36a5ff3ed4bd65f2ed6cc2c1e0f9.png" alt="" style="height: 34px; width: auto"><img src="./assets/3b05b274d574e26800bcb15061b088e2.png" alt="ZOR Fitness home" style="height: 22px; width: auto"></a>
+      <span style="font-size: 15px; color: #CFCDC6">Already a member? <a class="link" href="Login.dc.html" style="font-weight: 700">Log in</a></span>
+    </div>
+  </header>
+  <div class="wrap layout">
+    <main style="min-width: 0">
+      <h1 class="dsp" style="font-size: clamp(52px, 7vw, 88px)">Join ZOR</h1>
+      <p style="margin: 16px 0 48px; color: #CFCDC6; font-size: 18px; max-width: 46ch">Fill this in, then pay at the front desk on your first visit. There's no joining fee.</p>
+      <form style="display: flex; flex-direction: column; gap: 48px" onSubmit="{{submit}}">
+        <fieldset>
+          <legend class="step"><span>1</span>Your details</legend>
+          <div style="display: flex; flex-direction: column; gap: 20px">
+            <div><label class="lbl" for="nm">Full name</label><input class="inp" id="nm" type="text" autocomplete="name"></div>
+            <div class="grid2">
+              <div><label class="lbl" for="ph">Phone <span class="hint">for WhatsApp updates</span></label><input class="inp" id="ph" type="tel" placeholder="03XX XXXXXXX" autocomplete="tel"></div>
+              <div><label class="lbl" for="em">Email</label><input class="inp" id="em" type="email" autocomplete="email"></div>
+            </div>
+            <div class="grid2">
+              <div><label class="lbl" for="pw">Password <span class="hint">at least 8 characters</span></label><input class="inp" id="pw" type="password" minlength="8" autocomplete="new-password"></div>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend class="step"><span>2</span>Pick a plan</legend>
+          <div role="radiogroup" aria-label="Plan" class="plans">
+            <sc-for list="{{plans}}" as="p" hint-placeholder-count="3">
+              <button type="button" role="radio" class="{{p.cls}}" aria-checked="{{p.on}}" onClick="{{p.pick}}">
+                <span class="rd" aria-hidden="true"></span>
+                <b>{{p.name}}</b>
+                <span class="pr">{{p.price}}</span>
+                <span class="nt">{{p.per}}</span>
+                <span class="nt" style="margin-top: 8px; color: #CFCDC6">{{p.note}}</span>
+              </button>
+            </sc-for>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend class="step"><span>3</span>Add a personal trainer <span style="font-family: Archivo, sans-serif; font-size: 15px; font-weight: 400; color: #A3A29B">optional, Rs 8,000 a month</span></legend>
+          <label class="lbl" for="tr" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Personal trainer</label>
+          <select class="inp" id="tr" onChange="{{onTrainer}}">
+            <option value="">No trainer, I'll train on my own</option>
+            <option value="Salsa Mirza">Salsa Mirza, strength and conditioning</option>
+            <option value="Matin Ahmed">Matin Ahmed, bodybuilding</option>
+            <option value="Alsih Khan">Alsih Khan, yoga and mobility</option>
+            <option value="Usman Raza">Usman Raza, HIIT and fat loss</option>
+            <option value="Hira Javed">Hira Javed, ladies-only training</option>
+            <option value="Arsham Ali">Arsham Ali, boxing</option>
+          </select>
+        </fieldset>
+        <div>
+          <label style="display: flex; align-items: flex-start; gap: 12px; font-size: 15px; color: #CFCDC6; cursor: pointer"><input type="checkbox" checked="{{agreed}}" onChange="{{onAgree}}" style="width: 18px; height: 18px; margin: 2px 0 0; accent-color: #C9A45C; flex: none"><span>I've read the <a class="link" href="#">gym rules</a> and membership terms.</span></label>
+          <sc-if value="{{showErr}}" hint-placeholder-val="{{ false }}"><p class="err" role="alert">Tick the box to confirm you've read the gym rules.</p></sc-if>
+        </div>
+      </form>
+    </main>
+    <aside class="sum" aria-label="Your membership">
+      <h2 class="dsp" style="font-size: 34px">Your membership</h2>
+      <dl>
+        <div><dt>Plan</dt><dd>{{planName}}</dd></div>
+        <div><dt>Plan fee</dt><dd>{{planPrice}}</dd></div>
+        <div><dt>Trainer</dt><dd>{{trainerName}}</dd></div>
+        <div><dt>Trainer fee</dt><dd>{{trainerFee}}</dd></div>
+      </dl>
+      <div style="margin-top: 8px; padding-top: 18px; border-top: 2px solid #1C1D1F; display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 700">Due on first visit</span><span class="dsp" style="font-size: 40px">{{total}}</span></div>
+      <button type="button" class="btn" style="margin-top: 22px; background: #1C1D1F; color: #F1F0EC" onClick="{{submit}}">Create my account</button>
+      <p style="margin: 12px 0 0; font-size: 14px; color: #55544F">Pay by cash, card or bank transfer at the desk.</p>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1250}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { plan: 'quarterly', trainer: '', agreed: false, tried: false }; }
+  renderVals() {
+    var self = this, st = this.state;
+    var defs = [
+      { id: 'monthly', name: 'Monthly', amt: 5000, per: 'every month', note: 'Gym floor, lockers, one assessment', months: 1 },
+      { id: 'quarterly', name: 'Quarterly', amt: 13500, per: 'Rs 4,500 a month', note: 'Adds all group classes', months: 3 },
+      { id: 'yearly', name: 'Yearly', amt: 48000, per: 'Rs 4,000 a month', note: 'Adds steam, sauna and a diet consultation', months: 12 }
+    ];
+    var fmt = function (n) { return 'Rs ' + n.toLocaleString('en-US'); };
+    var cur = defs.find(function (d) { return d.id === st.plan; });
+    var tFee = st.trainer ? 8000 * cur.months : 0;
+    return {
+      plans: defs.map(function (d) { var on = d.id === cur.id; return { name: d.name, per: d.per, note: d.note, price: fmt(d.amt), on: on ? 'true' : 'false', cls: on ? 'opt on' : 'opt', pick: function () { self.setState({ plan: d.id }); } }; }),
+      onTrainer: function (e) { self.setState({ trainer: e.target.value }); },
+      agreed: st.agreed,
+      onAgree: function (e) { self.setState({ agreed: e.target.checked }); },
+      showErr: st.tried && !st.agreed,
+      submit: function (e) { if (e && e.preventDefault) e.preventDefault(); if (!self.state.agreed) { self.setState({ tried: true }); return; } window.location.href = 'Member.dc.html'; },
+      planName: cur.name, planPrice: fmt(cur.amt),
+      trainerName: st.trainer || 'None',
+      trainerFee: tFee ? fmt(tFee) + ' for ' + cur.months + (cur.months === 1 ? ' month' : ' months') : 'None',
+      total: fmt(cur.amt + tFee)
+    };
+  }
+}
+</script>
+</body>
+</html>
