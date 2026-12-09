@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff · ZOR Fitness</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=Big+Shoulders+Display:wght@700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<style>
+.sess{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 0;border-top:1px solid #313236}
+.sess .t{font-family:"Big Shoulders Display",sans-serif;font-weight:800;font-size:24px;line-height:1}
+.sess .t small{font-family:Archivo,sans-serif;font-size:12px;font-weight:600;color:#A3A29B;margin-left:3px}
+.sess.done .who{text-decoration:line-through;color:#8E8D87}
+.client{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #313236}
+section{scroll-margin-top:80px}
+</style>
+<script src="js/supabase.js"></script>
+<script src="js/api.js"></script>
+</head>
+<body>
+<div class="app">
+  <aside class="side" aria-label="Sections">
+    <a href="Main.dc.html" class="brand"><img src="assets/2ecb36a5ff3ed4bd65f2ed6cc2c1e0f9.png" alt=""><img src="assets/3b05b274d574e26800bcb15061b088e2.png" alt="ZOR Fitness home"></a>
+    <div class="side-note">Staff</div>
+    <nav id="nav" style="display:contents">
+      <button type="button" class="nav on" data-go="perf"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>My numbers</button>
+      <button type="button" class="nav" data-go="today"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"/></svg>Today’s schedule</button>
+      <button type="button" class="nav" data-go="clients"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7a3 3 0 1 0 0 .01M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17 11a3 3 0 1 0 0-6M21 20c0-2.5-1.5-4.6-3.6-5.5"/></svg>My members</button>
+      <button type="button" class="nav" data-go="pay"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v12H3zM3 11h18M7 15h4"/></svg>Salary and attendance</button>
+    </nav>
+    <button type="button" class="nav out" id="logout"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>Log out</button>
+  </aside>
+  <main class="body" id="view"><div class="loading">Loading your day…</div></main>
+</div>
+<script>
+(async function () {
+  var Z = ZOR, esc = Z.esc, rs = Z.rs, $ = function (id) { return document.getElementById(id); };
+  $('logout').addEventListener('click', Z.signOut);
+  var me; try { me = await Z.guard('staff'); } catch (e) { return; }
+
+  var TODAY = Z.today(), MONTH = TODAY.slice(0, 7), SINCE = Z.addMonths(MONTH + '-01', -5);
+  var D = {}, S = { metric: 'sessions', q: '' };
+
+  async function load() {
+    var st = await Z.sb().from('staff').select('*').eq('user_id', me.id).maybeSingle();
+    if (st.error) throw st.error;
+    if (!st.data) throw new Error('Your login isn’t linked to a staff record yet. Ask the admin to link it.');
+    D.me = st.data;
+    var r = await Promise.all([
+      Z.settings(),
+      Z.sb().from('members').select('*').eq('trainer_id', D.me.id).order('full_name'),
+      Z.sb().from('schedule').select('*').eq('staff_id', D.me.id).order('start_time'),
+      Z.sb().from('session_done').select('*').gte('day', SINCE),
+      Z.sb().from('attendance').select('*').eq('staff_id', D.me.id).gte('day', SINCE)
+    ]);
+    for (var i = 1; i < r.length; i++) if (r[i].error) throw r[i].error;
+    D.set = r[0]; D.clients = r[1].data; D.sched = r[2].data; D.done = r[3].data; D.att = r[4].data;
+  }
+  function isDone(sid, day) { return D.done.some(function (d) { return d.schedule_id === sid && d.day === day; }); }
+  function att(day) { return D.att.find(function (a) { return a.day === day; }); }
+
+  function draw() {
+    var s = D.me, set = D.set;
+    var monthAtt = D.att.filter(function (a) { return a.day.slice(0, 7) === MONTH; });
+    var present = monthAtt.filter(function (a) { return a.present; }).length, absent = monthAtt.length - present;
+    var ded = Math.round(s.base_salary / 26 * absent), net = s.base_salary - ded + s.bonus;
+    var doneMonth = D.done.filter(function (d) { return d.day.slice(0, 7) === MONTH; }).length;
+    var todayAtt = att(TODAY);
+    var byId = {}; D.clients.forEach(function (c) { byId[c.id] = c; });
+
+    // last 6 months
+    var months = []; for (var i = 5; i >= 0; i--) months.push(Z.addMonths(MONTH + '-01', -i).slice(0, 7));
+    var vals = months.map(function (m) {
+      return S.metric === 'sessions' ? D.done.filter(function (d) { return d.day.slice(0, 7) === m; }).length : D.att.filter(function (a) { return a.present && a.day.slice(0, 7) === m; }).length;
+    });
+    var max = Math.max.apply(null, vals.concat([1]));
+    var mname = function (m) { return new Date(Z.toT(m + '-01')).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }); };
+
+    // today's sessions
+    var wd = Z.weekday(TODAY);
+    var sess = D.sched.filter(function (x) { return x.weekday === wd; });
+    var nDone = sess.filter(function (x) { return isDone(x.id, TODAY); }).length;
+
+    // this month's calendar
+    var first = MONTH + '-01', lead = Z.weekday(first), dim = new Date(Date.UTC(+MONTH.slice(0, 4), +MONTH.slice(5, 7), 0)).getUTCDate(), cal = '';
+    for (var k = 0; k < lead; k++) cal += '<div class="c-blank"></div>';
+    for (var d = 1; d <= dim; d++) {
+      var day = MONTH + '-' + String(d).padStart(2, '0'), a = att(day), sun = Z.weekday(day) === 6;
+      var cls = day > TODAY ? 'c-blank' : a ? (a.present ? 'c-yes' : 'c-abs') : sun ? 'c-off' : 'c-no';
+      var tip = Z.fmt(day) + ': ' + (day > TODAY ? 'upcoming' : a ? (a.present ? 'present' + (a.check_in ? ' from ' + Z.time12(a.check_in) : '') : 'absent') : sun ? 'day off' : 'no record');
+      cal += '<div class="' + cls + (day === TODAY ? ' c-today' : '') + '" title="' + tip + '">' + d + '</div>';
+    }
+
+    var q = S.q.toLowerCase();
+    var clients = D.clients.filter(function (c) { return !q || (c.full_name + ' ' + c.plan + ' ' + (c.phone || '')).toLowerCase().indexOf(q) >= 0; });
+
+    $('view').innerHTML =
+      '<div class="top"><div><div class="lab">' + Z.longToday() + '</div><h1 class="ttl" style="margin-top:4px">' + esc(Z.greet(s.full_name)) + '</h1></div>' +
+        '<div class="row" style="gap:12px">' + (todayAtt && todayAtt.present ? '<span class="badge b-paid">Checked in at ' + Z.time12(todayAtt.check_in) + '</span>' : '<button type="button" class="btn bp" id="checkin">Check in for today</button>') +
+        '<div class="who"><div><div class="nm">' + esc(s.full_name) + '</div><div class="rl">' + esc(s.role_title + ', ' + s.code) + '</div></div>' + (s.photo ? '<img class="avatar" src="' + esc(s.photo) + '" alt="">' : '<span class="avatar">' + esc(Z.ini(s.full_name)) + '</span>') + '</div></div></div>' +
+
+      '<section id="perf"><div class="grid gk">' +
+        '<div class="card kpi"><div class="lab">Members I train</div><div class="big">' + D.clients.length + '</div><div class="note">' + D.clients.filter(function (c) { return Z.feeStatus(set, c).s !== 'def'; }).length + ' with fees up to date</div></div>' +
+        '<div class="card kpi"><div class="lab">Sessions done this month</div><div class="big">' + doneMonth + '</div><div class="note">' + D.sched.length + ' sessions a week on your timetable</div></div>' +
+        '<div class="card kpi"><div class="lab">My attendance this month</div><div class="big">' + (monthAtt.length ? Math.round(present / monthAtt.length * 100) + '%' : '—') + '</div><div class="note">' + present + ' present, ' + absent + ' absent</div></div>' +
+        '<div class="card kpi"><div class="lab">Net pay this month</div><div class="big" style="color:#C9A45C">' + rs(net) + '</div><div class="note">' + (s.paid ? 'Paid' : 'Not paid yet') + '</div></div>' +
+      '</div>' +
+      '<div class="card" style="margin-top:16px"><div class="card-head"><div><h2 class="h2">Your last 6 months</h2><div class="lab" style="margin-top:4px">' + (S.metric === 'sessions' ? 'Training sessions marked done' : 'Days you checked in') + '</div></div>' +
+        '<div class="chips" role="group" aria-label="Show"><button type="button" class="chip' + (S.metric === 'sessions' ? ' on' : '') + '" data-metric="sessions">Sessions</button><button type="button" class="chip' + (S.metric === 'days' ? ' on' : '') + '" data-metric="days">Days present</button></div></div>' +
+        '<div class="bars">' + months.map(function (m, i) { return '<div class="col" title="' + mname(m) + ': ' + vals[i] + '"><span class="v">' + vals[i] + '</span><div class="stk" style="height:' + Math.max(2, Math.round(vals[i] / max * 160)) + 'px;background:' + (i === 5 ? '#C9A45C' : '#4A4B50') + '"></div><span class="m">' + mname(m) + '</span></div>'; }).join('') + '</div></div></section>' +
+
+      '<div class="grid g2" style="margin-top:16px;align-items:start">' +
+        '<section id="today" class="card"><div class="card-head" style="margin-bottom:4px"><h2 class="h2">Today’s schedule</h2><span class="lab">' + nDone + ' of ' + sess.length + ' done</span></div>' +
+          (sess.map(function (x) {
+            var done = isDone(x.id, TODAY), t = Z.time12(x.start_time).split(' '), m = x.member_id && byId[x.member_id];
+            return '<div class="sess' + (done ? ' done' : '') + '"><div><div class="t">' + t[0] + '<small>' + t[1] + '</small></div><div class="lab">' + x.length_min + ' min</div></div><div style="min-width:0"><div class="who" style="font-weight:600">' + esc(m ? m.full_name : x.title) + '</div><div class="lab">' + esc(m ? x.title + (x.focus ? ', ' + x.focus : '') : (x.focus || 'Group class')) + '</div></div>' +
+              '<button type="button" class="btn sm' + (done ? '' : ' bp') + '" data-done="' + x.id + '" aria-pressed="' + done + '">' + (done ? 'Undo' : 'Mark done') + '</button></div>';
+          }).join('') || '<div class="empty">No sessions on your timetable today.</div>') + '</section>' +
+        '<section id="clients" class="card"><div class="card-head" style="margin-bottom:10px"><h2 class="h2">My members</h2><div class="search" style="width:220px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E8D87" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="inp" id="cq" placeholder="Search" aria-label="Search my members" value="' + esc(S.q) + '"></div></div><div id="clist">' + clientRows(clients) + '</div></section>' +
+      '</div>' +
+
+      '<section id="pay" class="grid g2" style="margin-top:16px;align-items:start">' +
+        '<div class="card"><div class="card-head"><h2 class="h2">' + new Date(Z.toT(first)).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }) + ' salary</h2><span class="badge ' + (s.paid ? 'b-paid' : 'b-due') + '">' + (s.paid ? 'Paid' : 'Unpaid') + '</span></div>' +
+          '<div class="ro"><span class="muted">Base salary</span><span>' + rs(s.base_salary) + '</span></div>' +
+          '<div class="ro"><span class="muted">Absence deduction (' + absent + (absent === 1 ? ' day' : ' days') + ')</span><span>' + (ded ? '−' + rs(ded) : 'Rs 0') + '</span></div>' +
+          '<div class="ro"><span class="muted">Bonus</span><span>+' + rs(s.bonus) + '</span></div>' +
+          '<div class="ro" style="font-size:17px"><span style="font-weight:700">Net pay</span><span style="font-weight:800">' + rs(net) + '</span></div>' +
+          '<p class="lab" style="margin:14px 0 0">Set by the admin. For payroll questions, <a class="link" target="_blank" rel="noopener" href="' + Z.wa(set.whatsapp, 'Hi, this is ' + s.full_name + ' (' + s.code + '). I have a question about my salary.') + '">message the front desk</a>.</p></div>' +
+        '<div class="card"><div class="card-head"><h2 class="h2">My attendance this month</h2><span class="lab">' + present + ' present, ' + absent + ' absent</span></div>' +
+          '<div class="cal-head"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div><div class="cal">' + cal + '</div>' +
+          '<div class="legend"><span><i style="background:#C9A45C"></i>Present</span><span><i style="background:#45282A"></i>Absent</span><span><i style="border:1px dashed #4A4B50"></i>Day off</span></div></div>' +
+      '</section>';
+  }
+  function clientRows(list) {
+    return list.map(function (c) {
+      var f = Z.feeStatus(D.set, c);
+      return '<div class="client"><span class="ini">' + esc(Z.ini(c.full_name)) + '</span><div style="flex:1;min-width:0"><div style="font-weight:600">' + esc(c.full_name) + '</div><div class="lab">' + c.plan + (c.goal_kg ? ', goal ' + c.goal_kg + ' kg' : '') + '</div></div><span class="badge ' + f.cls + '">' + f.label + '</span>' +
+        (c.phone ? '<a class="btn sm" target="_blank" rel="noopener" href="' + Z.wa(c.phone, 'Hi ' + c.full_name.split(' ')[0] + ', this is ' + D.me.full_name.split(' ')[0] + ' from ' + D.set.gym_name + '.') + '" aria-label="Message ' + esc(c.full_name) + ' on WhatsApp">Message</a>' : '') + '</div>';
+    }).join('') || '<div class="empty">' + (D.clients.length ? 'No members match that search.' : 'No members are assigned to you yet.') + '</div>';
+  }
+
+  async function refresh() { await load(); draw(); }
+
+  document.addEventListener('click', async function (e) {
+    var go = e.target.closest('[data-go]');
+    if (go) {
+      document.querySelectorAll('#nav .nav').forEach(function (n) { n.classList.toggle('on', n === go); });
+      var t = $(go.dataset.go); if (t) t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      return;
+    }
+    var mt = e.target.closest('[data-metric]');
+    if (mt) { S.metric = mt.dataset.metric; draw(); return; }
+    var dn = e.target.closest('[data-done]');
+    if (dn) {
+      var id = +dn.dataset.done, was = isDone(id, TODAY); dn.disabled = true;
+      var r = was ? await Z.sb().from('session_done').delete().eq('schedule_id', id).eq('day', TODAY) : await Z.sb().from('session_done').insert({ schedule_id: id, day: TODAY });
+      if (r.error) { dn.disabled = false; return Z.toast(Z.errText(r.error), true); }
+      await refresh(); Z.toast(was ? 'Session marked not done' : 'Session marked done'); return;
+    }
+    if (e.target.id === 'checkin') {
+      e.target.disabled = true;
+      var now = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+      var c = await Z.sb().from('attendance').insert({ staff_id: D.me.id, day: TODAY, present: true, check_in: now });
+      if (c.error) { e.target.disabled = false; return Z.toast(/duplicate/i.test(c.error.message) ? 'Today is already recorded. Ask the admin to change it.' : Z.errText(c.error), true); }
+      await refresh(); Z.toast('Checked in at ' + Z.time12(now));
+    }
+  });
+  document.addEventListener('input', function (e) {
+    if (e.target.id !== 'cq') return;
+    S.q = e.target.value;
+    var q = S.q.toLowerCase();
+    $('clist').innerHTML = clientRows(D.clients.filter(function (c) { return !q || (c.full_name + ' ' + c.plan + ' ' + (c.phone || '')).toLowerCase().indexOf(q) >= 0; }));
+  });
+
+  try { await refresh(); }
+  catch (e) { $('view').innerHTML = '<div class="card empty" style="margin-top:40px">' + esc(Z.errText(e)) + ' <button type="button" class="btn sm" onclick="location.reload()">Try again</button></div>'; }
+})();
+</script>
+</body>
+</html>
