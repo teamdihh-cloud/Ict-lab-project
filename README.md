@@ -36,6 +36,15 @@ Ask the project owner for the passwords. Change the admin password under **Setti
 
 **Member:** check in, log workouts and body weight, see attendance history, payments, their plan and trainer, and message the trainer or front desk.
 
+## Online fee payments (JazzCash)
+
+1. In the member dashboard, **Pay online** shows the gym's JazzCash QR code (`assets/jazzcash-qr.png`) and the amount due. The member pays in JazzCash or any bank app, then enters the transaction ID.
+2. The payment appears under **Online payments** in the admin dashboard, with a count in the sidebar. It isn't counted as paid yet.
+3. The admin finds that transaction ID in the JazzCash app, then clicks **Confirm received**. This records the payment (method JazzCash) and renews the membership from today, like the front desk's "Mark as paid". Or **Reject** it with a reason the member sees.
+4. After confirming, a receipt message is ready to send: **Send on WhatsApp** opens WhatsApp with it filled in for the member's number.
+
+Each transaction ID can be used once, and a member can have one payment waiting at a time. The data lives in the `payment_requests` table; `approve_payment_request()` does the confirmation in one step and only works for the admin.
+
 ## Fee defaulter alert
 
 A member is a defaulter once their plan has been unpaid for longer than the grace period (30 days by default, set under Settings). When a defaulter comes up, the browser sounds two beeps and the whole screen flashes red twice:

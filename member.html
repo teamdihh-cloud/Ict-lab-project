@@ -17,6 +17,14 @@ header.bar .wrap{min-height:64px;display:flex;flex-wrap:wrap;justify-content:spa
 .facts .v{font-weight:700;font-size:16px;margin-top:2px}
 .warn{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;margin-bottom:16px;border-radius:6px;background:#45282A;color:#FFD6D1;box-shadow:inset 4px 0 0 #D9473C}
 .wk{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #313236;font-size:14px}
+.pay-qr{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:start;margin-top:6px}
+.pay-qr figure{margin:0;background:#FFF;border-radius:6px;padding:8px}
+.pay-qr figure img{display:block;width:100%;height:auto}
+.pay-qr ol{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px;color:#CFCDC6}
+.pay-amt{font-family:"Big Shoulders Display",sans-serif;font-weight:800;font-size:40px;line-height:1;color:#F1F0EC;margin:2px 0 10px}
+@media (max-width:560px){.pay-qr{grid-template-columns:1fr}.pay-qr figure{max-width:240px;margin:0 auto}}
+.note{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;margin-bottom:16px;border-radius:6px;background:#2E2A20;color:#F3E2BC;box-shadow:inset 4px 0 0 #C9A45C}
+.note.bad{background:#45282A;color:#FFD6D1;box-shadow:inset 4px 0 0 #D9473C}
 .x{border:0;background:none;color:#8E8D87;cursor:pointer;padding:0 4px;font-size:18px;line-height:1}.x:hover{color:#F48C82}
 </style>
 <script src="js/vendor/supabase.js"></script>
@@ -52,10 +60,11 @@ header.bar .wrap{min-height:64px;display:flex;flex-wrap:wrap;justify-content:spa
       Z.sb().from('attendance').select('*').eq('member_id', D.m.id).gte('day', since),
       Z.sb().from('schedule').select('*').eq('member_id', D.m.id),
       Z.sb().from('workouts').select('*').eq('member_id', D.m.id).order('done_on', { ascending: false }).order('id', { ascending: false }).limit(30),
-      Z.sb().from('weights').select('*').eq('member_id', D.m.id).order('measured_on')
+      Z.sb().from('weights').select('*').eq('member_id', D.m.id).order('measured_on'),
+      Z.sb().from('payment_requests').select('*').eq('member_id', D.m.id).order('created_at', { ascending: false }).limit(5)
     ]);
     for (var i = 1; i < r.length; i++) if (r[i].error) throw r[i].error;
-    D.set = r[0]; D.trainer = (r[1].data || [])[0] || null; D.pay = r[2].data; D.att = r[3].data; D.sched = r[4].data; D.wk = r[5].data; D.wt = r[6].data;
+    D.set = r[0]; D.trainer = (r[1].data || [])[0] || null; D.pay = r[2].data; D.att = r[3].data; D.sched = r[4].data; D.wk = r[5].data; D.wt = r[6].data; D.req = r[7].data;
   }
 
   function nextSession() {
@@ -78,6 +87,7 @@ header.bar .wrap{min-height:64px;display:flex;flex-wrap:wrap;justify-content:spa
     var pct = end ? Math.max(0, Math.min(100, Math.round((1 - left / span) * 100))) : 100;
     var inToday = D.att.find(function (a) { return a.day === TODAY && a.present; });
     var t = D.trainer;
+    var pending = D.req.find(function (q) { return q.status === 'pending'; });
 
     // attendance for the chosen month
     var mon = Z.addMonths(MONTH + '-01', -S.month).slice(0, 7), first = mon + '-01';
@@ -107,7 +117,8 @@ header.bar .wrap{min-height:64px;display:flex;flex-wrap:wrap;justify-content:spa
     var now = W.length ? +W[W.length - 1].kg : null, change = W.length > 1 ? now - +D.wt[0].kg : 0;
 
     $('view').innerHTML =
-      (f.s === 'def' ? '<div class="warn" role="alert"><div><b style="color:#FFF">Your fee is ' + f.overdue + ' days overdue.</b> Please pay ' + rs(f.owed) + ' at the front desk on your next visit.</div><a class="btn sm bw" target="_blank" rel="noopener" href="' + Z.wa(set.whatsapp, 'Hi, this is ' + m.full_name + ' (' + m.code + '). I want to clear my overdue fee.') + '">Message the front desk</a></div>' : '') +
+      (f.s === 'def' ? '<div class="warn" role="alert"><div><b style="color:#FFF">Your fee is ' + f.overdue + ' days overdue.</b> Please pay ' + rs(f.owed) + ' online with JazzCash or at the front desk.</div>' + (pending ? '' : '<button type="button" class="btn sm bp" id="payOnline">Pay ' + rs(f.owed) + ' online</button>') + '</div>' : '') +
+      payNote() +
       '<div class="top"><div><div class="lab">' + Z.longToday() + '</div><h1 class="ttl" style="margin-top:4px">Let’s go, ' + esc(m.full_name.split(' ')[0]) + '</h1></div>' +
         '<div class="row">' + (inToday ? '<span class="badge b-paid">Checked in at ' + Z.time12(inToday.check_in) + '</span>' : '<button type="button" class="btn bp" id="checkin">Check in now</button>') +
         '<a class="btn bw" target="_blank" rel="noopener" href="' + Z.wa(set.whatsapp, 'Hi ' + set.gym_name + ', this is ' + m.full_name + ' (' + m.code + ').') + '">Message the front desk</a></div></div>' +
@@ -116,7 +127,7 @@ header.bar .wrap{min-height:64px;display:flex;flex-wrap:wrap;justify-content:spa
         '<div class="card"><div class="between"><div><div class="lab">Membership plan</div><div style="font-size:22px;font-weight:700;font-stretch:108%;margin-top:4px">' + m.plan + (m.trainer_id ? ' with a personal trainer' : '') + '</div></div><span class="badge ' + f.cls + '">' + f.label + '</span></div>' +
           '<div class="facts"><div><div class="lab">' + (end && left < 0 ? 'Expired' : 'Expires') + '</div><div class="v">' + (end ? Z.fmt(end) : 'After first payment') + '</div></div><div><div class="lab">Last payment</div><div class="v">' + Z.fmt(m.last_payment) + '</div></div><div><div class="lab">Member since</div><div class="v">' + Z.fmt(m.join_date, { day: undefined }) + '</div></div><div><div class="lab">Member ID</div><div class="v">' + esc(m.code || '') + '</div></div></div>' +
           '<div style="margin-top:20px"><div class="between lab" style="margin-bottom:8px"><span>Plan used</span><span>' + (end ? (left >= 0 ? left + (left === 1 ? ' day' : ' days') + ' left' : 'ended ' + -left + ' days ago') : 'Pay at the desk to start') + '</span></div><div class="meter"><div style="width:' + pct + '%;' + (left < 0 ? 'background:#D9473C' : '') + '"></div></div></div>' +
-          '<div class="between" style="margin-top:20px"><span class="lab">Renewal: ' + rs(f.period) + ' for ' + (months === 1 ? 'a month' : months + ' months') + '</span></div></div>' +
+          '<div class="between" style="margin-top:20px"><span class="lab">Renewal: ' + rs(f.period) + ' for ' + (months === 1 ? 'a month' : months + ' months') + '</span>' + (pending ? '<span class="badge b-due">Payment being checked</span>' : '<button type="button" class="btn sm bp" id="payOnline2">Pay online</button>') + '</div></div>' +
         '<div class="card"><div class="lab">Your trainer</div>' + (t ?
           '<div class="row" style="margin-top:12px;flex-wrap:nowrap">' + (t.photo ? '<img src="' + esc(t.photo) + '" alt="" style="width:64px;height:64px;border-radius:4px;object-fit:cover">' : '<span class="avatar" style="width:64px;height:64px">' + esc(Z.ini(t.full_name)) + '</span>') + '<div><div style="font-weight:700;font-size:17px">' + esc(t.full_name) + '</div><div class="lab">' + esc(t.specialty || 'Personal trainer') + '</div>' + (t.years ? '<div class="lab">' + t.years + ' years coaching</div>' : '') + '</div></div>' +
           '<div style="margin-top:16px"><span class="lab">Next session</span><div style="font-weight:600;margin-top:2px">' + esc(nextSession() || 'Not booked yet. Ask ' + t.full_name.split(' ')[0] + ' to set one up.') + '</div></div>' +
@@ -138,9 +149,43 @@ header.bar .wrap{min-height:64px;display:flex;flex-wrap:wrap;justify-content:spa
       '</div>' +
 
       '<div class="card flush" style="margin-top:16px"><div class="card-head"><h2 class="h2">Recent payments</h2></div>' +
-        (D.pay.map(function (p) { return '<div class="tr" style="grid-template-columns:minmax(0,1fr) auto auto"><span>' + p.plan + (p.with_trainer ? ' with trainer' : '') + '<span class="lab">, ' + esc(p.method) + '</span></span><span class="lab">' + Z.fmt(p.paid_on) + '</span><b>' + rs(p.amount) + '</b></div>'; }).join('') || '<div class="empty">No payments yet. Pay at the front desk to start your membership.</div>') + '</div>';
+        (D.pay.map(function (p) { return '<div class="tr" style="grid-template-columns:minmax(0,1fr) auto auto"><span>' + p.plan + (p.with_trainer ? ' with trainer' : '') + '<span class="lab">, ' + esc(p.method) + '</span></span><span class="lab">' + Z.fmt(p.paid_on) + '</span><b>' + rs(p.amount) + '</b></div>'; }).join('') || '<div class="empty">No payments yet. Pay online or at the front desk to start your membership.</div>') + '</div>';
 
     if (f.s === 'def' && !alerted) { alerted = true; Z.alarm(set.sound_on); }
+  }
+
+  // Status of the latest online payment: waiting, or turned down with the reason
+  function payNote() {
+    var q = D.req[0]; if (!q) return '';
+    if (q.status === 'pending') return '<div class="note" role="status"><div><b style="color:#FFF">Your JazzCash payment of ' + rs(q.amount) + ' is being checked.</b> Transaction ID ' + esc(q.txn_id) + ', sent ' + Z.fmt(q.created_at.slice(0, 10)) + '. You’ll get a receipt on WhatsApp once the front desk confirms it.</div></div>';
+    if (q.status === 'rejected' && q.reviewed_at && Z.diffDays(TODAY, q.reviewed_at.slice(0, 10)) <= 14)
+      return '<div class="note bad" role="alert"><div><b style="color:#FFF">Your JazzCash payment of ' + rs(q.amount) + ' couldn’t be confirmed.</b> ' + esc(q.reject_reason || 'The transaction ID didn’t match a payment we received.') + '</div><button type="button" class="btn sm bw" id="payOnline3">Try again</button></div>';
+    return '';
+  }
+
+  // Pay online: scan the gym's JazzCash QR code, then send the transaction ID for the front desk to confirm
+  function payOnline() {
+    var m = D.m, set = D.set, f = Z.feeStatus(set, m), due = f.s === 'def' ? f.owed : f.period;
+    modal('Pay with JazzCash',
+      '<div class="pay-qr"><figure><img src="assets/jazzcash-qr.png" alt="JazzCash QR code for Muhammad Hamza Shahid, account ending 7072" width="620" height="800"></figure>' +
+      '<div><div class="lab">Amount to pay</div><div class="pay-amt">' + rs(due) + '</div>' +
+      '<ol><li>Open JazzCash or your bank app and scan this code. On this phone? Save the code and choose “scan from gallery”.</li><li>Pay ' + rs(due) + ' to <b style="color:#F1F0EC">Muhammad Hamza Shahid</b>.</li><li>Copy the transaction ID (TID) from the confirmation and enter it below.</li></ol>' +
+      '<a class="btn sm" style="margin-top:12px" href="assets/jazzcash-qr.png" download="ZOR-Fitness-JazzCash-QR.png">Save QR code</a></div></div>' +
+      '<div class="grid g2"><div><label class="lbl" for="pamt">Amount paid <span class="hint">Rs</span></label><input class="inp" id="pamt" name="amount" type="number" min="1" step="1" inputmode="numeric" value="' + due + '" required></div>' +
+      '<div><label class="lbl" for="ptid">Transaction ID</label><input class="inp" id="ptid" name="txn_id" autocomplete="off" autocapitalize="characters" placeholder="e.g. 012345678901" required></div></div>' +
+      '<div><label class="lbl" for="pph">Paid from number <span class="hint">optional</span></label><input class="inp" id="pph" name="sender_phone" type="tel" inputmode="tel" value="' + esc(m.phone || '') + '" placeholder="03xx xxxxxxx"></div>',
+      'Send for confirmation', async function (el) {
+        var amt = Math.round(Number(el.amount.value)), tid = el.txn_id.value.replace(/\s+/g, '').toUpperCase(), ph = el.sender_phone.value.trim();
+        if (!(amt > 0)) throw new Error('Enter the amount you paid.');
+        if (!/^[A-Z0-9-]{6,40}$/.test(tid)) throw new Error('Enter the transaction ID from your JazzCash confirmation. It’s usually 11 or 12 digits.');
+        var r = await Z.sb().from('payment_requests').insert({ member_id: m.id, amount: amt, txn_id: tid, sender_phone: ph || null });
+        if (r.error) {
+          if (/payment_requests_txn_once/.test(r.error.message)) throw new Error('That transaction ID has already been sent. Check the number and try again.');
+          if (/payment_requests_one_pending/.test(r.error.message)) throw new Error('You already have a payment waiting to be confirmed.');
+          throw r.error;
+        }
+        Z.toast('Sent. You’ll get a WhatsApp receipt once it’s confirmed.');
+      });
   }
 
   function modal(title, fields, label, save) {
@@ -164,6 +209,7 @@ header.bar .wrap{min-height:64px;display:flex;flex-wrap:wrap;justify-content:spa
       if (r.error) return Z.toast(Z.errText(r.error), true);
       await refresh(); Z.toast('Workout deleted'); return;
     }
+    if (/^payOnline\d?$/.test(e.target.id)) { payOnline(); return; }
     if (e.target.id === 'checkin') {
       e.target.disabled = true;
       var now = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
