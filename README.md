@@ -4,7 +4,7 @@ A public website for ZOR Fitness (F-8 Markaz, Islamabad), member sign-up, and th
 
 | Page | File | Who can open it |
 | --- | --- | --- |
-| Public home page | `Main.dc.html` (`index.html` redirects here) | Anyone |
+| Public home page | `index.html` (`Main.dc.html` redirects here) | Anyone |
 | Log in | `login.html` | Anyone |
 | Member sign-up | `signup.html` | Anyone |
 | Admin dashboard | `admin.html` | Admin only |
@@ -51,7 +51,7 @@ The beep can be turned off in Settings. The flash always happens. Browsers only 
 - **Edge functions** in `supabase/functions/`:
   - `admin-users`: admin only. Creates and deletes member and staff records together with their logins.
   - `signup`: public. Creates a member account that can log in straight away.
-- **Frontend:** plain HTML and JavaScript. `js/api.js` holds the Supabase connection and shared helpers. `js/supabase.js` is the Supabase client library (v2.120.0), bundled so the site doesn't depend on a CDN. `css/app.css` holds the shared styles.
+- **Frontend:** plain HTML and JavaScript. `js/api.js` holds the Supabase connection and shared helpers. `js/vendor/supabase.js` is the Supabase client library (v2.120.0), bundled so the site doesn't depend on a CDN. `css/app.css` holds the shared styles.
 
 The key in `js/api.js` is Supabase's publishable key, which is meant to be public. The service role key is used only inside the edge functions and is never in the frontend.
 
@@ -67,7 +67,28 @@ python3 -m http.server 8000
 
 Then open <http://localhost:8000/>.
 
-`_runtime/` renders the home page. `assets/` holds the photos and logos.
+`assets/` holds the photos and logos. `_runtime/` and `canvas.json` belonged to the old home page and are no longer used.
+
+## Home page
+
+`index.html` is plain HTML that reads fine without JavaScript. On top of it:
+
+- `js/landing.js`: live open/closed status, the timetable, live prices from the admin's settings, smooth scrolling and all the scroll animation.
+- `js/dumbbell.js`: the rotating 3D dumbbell (Three.js), loaded only after the page shows. If WebGL isn't available a photo is shown instead.
+- `js/motion.js` and `css/motion.css`: the custom cursor, magnetic buttons and the page-transition curtain, shared with the login and sign-up pages.
+- `css/landing.css`: the home page styles.
+
+Libraries: GSAP with ScrollTrigger and SplitText, Lenis for smooth scrolling, and Three.js. They are copied into `js/vendor/` (and Three.js is bundled into `js/dumbbell.js`) so nothing loads from a CDN. The built files are committed, so you only need Node to change them:
+
+```bash
+npm install
+npm run vendor   # copy GSAP and Lenis into js/vendor
+npm run build    # bundle src/dumbbell.js into js/dumbbell.js
+```
+
+The custom cursor and magnetic effects only run with a mouse. With `prefers-reduced-motion` set, smooth scrolling, the loader, the cursor and the animations are off and the dumbbell is shown still.
+
+The member quotes in the "From the floor" section are samples. Replace them with real ones before launch.
 
 ## Design system
 
@@ -75,7 +96,7 @@ The look comes from two places: the gold eagle crest in the logo, and the gym fl
 
 - **Colour.** Graphite `#1C1D1F` for the base, chalk `#E6E5DF` for light sections, and brass `#C9A45C` taken from the crest as the single accent. Status and category colours are the standard bumper-plate colours: red `#D9473C`, yellow `#E6B93B`, blue `#4A86CF`, green `#45A866`. They mark class types on the timetable and fee status in the dashboards (green paid, yellow due soon, red overdue).
 - **Type.** Big Shoulders Display, a condensed industrial face, for headlines and big numbers. Archivo for everything else.
-- **Motion.** One entrance on the hero, and nothing else that moves unless someone acts. `prefers-reduced-motion` turns it off.
+- **Motion.** The home page opens with one orchestrated entrance (the headline rises and the dumbbell scales in), then motion follows the scroll: headings rise line by line, photos open like a shutter, the training cards slide sideways. The dashboards stay calm. `prefers-reduced-motion` turns it all off.
 
 ## What the redesign fixed
 
