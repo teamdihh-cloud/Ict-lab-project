@@ -56,13 +56,14 @@
   document.getElementById('today').textContent = Z.longToday();
 
   var S = { tab: 'overview', q: '', filter: 'all', attMode: 'members', attDay: 0, year: +Z.today().slice(0, 4) };
-  var D = { set: null, members: [], staff: [], payments: [], att: [] };
+  var D = { set: null, members: [], staff: [], payments: [], att: [], reqs: [] };
   var TODAY = Z.today(), MONTH = TODAY.slice(0, 7);
 
   var NAV = [
     ['overview', 'Overview', 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z'],
     ['members', 'Members', 'M9 7a3 3 0 1 0 0 .01M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17 11a3 3 0 1 0 0-6M21 20c0-2.5-1.5-4.6-3.6-5.5'],
     ['defaulters', 'Fee defaulters', 'M12 3l10 18H2zM12 10v5M12 18v.01'],
+    ['online', 'Online payments', 'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h3v3h-3zM18 18h3v3h-3zM18 14h3'],
     ['staff', 'Staff and payroll', 'M3 7h18v12H3zM8 7V5h8v2M3 12h18'],
     ['attendance', 'Attendance', 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4M8 14l2 2 4-4'],
     ['earnings', 'Earnings', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
@@ -76,10 +77,11 @@
       Z.sb().from('members').select('*').order('code'),
       Z.sb().from('staff').select('*').order('code'),
       Z.sb().from('payments').select('*').order('paid_on', { ascending: false }).order('id', { ascending: false }),
-      Z.sb().from('attendance').select('*').gte('day', since)
+      Z.sb().from('attendance').select('*').gte('day', since),
+      Z.sb().from('payment_requests').select('*').order('created_at', { ascending: false }).limit(60)
     ]);
     for (var i = 1; i < r.length; i++) if (r[i].error) throw r[i].error;
-    D.set = r[0]; D.members = r[1].data; D.staff = r[2].data; D.payments = r[3].data; D.att = r[4].data;
+    D.set = r[0]; D.members = r[1].data; D.staff = r[2].data; D.payments = r[3].data; D.att = r[4].data; D.reqs = r[5].data;
   }
 
   // Derived data
@@ -94,9 +96,9 @@
 
   // Shell
   function drawNav() {
-    var n = defs().length;
+    var n = defs().length, np = D.reqs.filter(function (q) { return q.status === 'pending'; }).length;
     document.getElementById('nav').innerHTML = NAV.map(function (x) {
-      return '<button type="button" class="nav' + (S.tab === x[0] ? ' on' : '') + '" data-act="tab" data-id="' + x[0] + '"' + (S.tab === x[0] ? ' aria-current="page"' : '') + '><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + x[2] + '"/></svg><span>' + x[1] + '</span>' + (x[0] === 'defaulters' && n ? '<span class="count">' + n + '</span>' : '') + '</button>';
+      return '<button type="button" class="nav' + (S.tab === x[0] ? ' on' : '') + '" data-act="tab" data-id="' + x[0] + '"' + (S.tab === x[0] ? ' aria-current="page"' : '') + '><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + x[2] + '"/></svg><span>' + x[1] + '</span>' + (x[0] === 'defaulters' && n ? '<span class="count">' + n + '</span>' : '') + (x[0] === 'online' && np ? '<span class="count" style="background:#C9A45C;color:#1C1D1F">' + np + '</span>' : '') + '</button>';
     }).join('');
     document.querySelector('#bell .dot').hidden = !n;
     document.getElementById('bell').setAttribute('aria-label', n ? 'Fee defaulters: ' + n : 'Fee defaulters: none');
@@ -184,6 +186,77 @@
       }).join('') || '<div class="empty">No defaulters. Every member is paid up.</div>') + '</div></div></div>';
   };
   function remind(m) { return Z.wa(m.phone, 'Assalam o Alaikum ' + m.full_name.split(' ')[0] + ', this is ' + D.set.gym_name + '. Your ' + m.plan.toLowerCase() + ' fee of ' + rs(m.f.owed) + ' is ' + m.f.overdue + ' days overdue. Please clear it at the front desk on your next visit. Thank you.'); }
+
+  // Online payments: members pay with the gym's JazzCash QR code and send the transaction ID
+  function memberById(id) { return mem().find(function (m) { return m.id === id; }) || { full_name: 'Removed member', code: '', plan: '', phone: '' }; }
+  function ago(ts) { var d = Z.diffDays(TODAY, ts.slice(0, 10)); return d === 0 ? 'Today, ' + new Date(ts).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi' }) : d === 1 ? 'Yesterday' : Z.fmt(ts.slice(0, 10)); }
+  VIEWS.online = function () {
+    var pend = D.reqs.filter(function (q) { return q.status === 'pending'; }).reverse(), done = D.reqs.filter(function (q) { return q.status !== 'pending'; }).slice(0, 15);
+    var monthOk = D.reqs.filter(function (q) { return q.status === 'approved' && q.reviewed_at && q.reviewed_at.slice(0, 7) === MONTH; });
+    var cols = 'style="grid-template-columns:minmax(0,1.4fr) 110px minmax(0,1fr) 120px auto"';
+    return '<div class="grid gk">' + kpi('Waiting for you', pend.length, pend.length ? 'check them in your JazzCash app' : 'nothing to check', pend.length ? '#E2C27F' : '') +
+        kpi('Waiting, total', rs(pend.reduce(function (a, q) { return a + q.amount; }, 0)), 'not counted as paid yet') +
+        kpi('Confirmed this month', rs(monthOk.reduce(function (a, q) { return a + q.amount; }, 0)), monthOk.length + (monthOk.length === 1 ? ' online payment' : ' online payments')) + '</div>' +
+      '<div class="card flush" style="margin-top:16px"><div class="card-head"><h2 class="h2">Waiting for confirmation</h2><span class="lab">Find the transaction ID in your JazzCash app before you confirm</span></div>' +
+      '<div class="scroll-x"><div class="tbl"><div class="tr th wide" ' + cols + '><span>Member</span><span>Amount</span><span>Transaction ID</span><span class="hide-sm">Sent</span><span style="text-align:right">Actions</span></div>' +
+      (pend.map(function (q) {
+        var m = memberById(q.member_id);
+        return '<div class="tr wide" ' + cols + '>' + nameCell(m.full_name, (q.sender_phone ? 'from ' + q.sender_phone : m.code)) + '<b>' + rs(q.amount) + '</b><span style="font-family:ui-monospace,monospace;font-size:14px;word-break:break-all">' + esc(q.txn_id) + '</span><span class="hide-sm lab">' + ago(q.created_at) + '</span>' +
+          '<span class="acts"><button type="button" class="btn sm" data-act="rejectReq" data-id="' + q.id + '">Reject</button><button type="button" class="btn sm bp" data-act="approveReq" data-id="' + q.id + '">Confirm received</button></span></div>';
+      }).join('') || '<div class="empty">No online payments waiting. When a member pays with the JazzCash QR code, it shows up here.</div>') + '</div></div></div>' +
+      (done.length ? '<div class="card flush" style="margin-top:16px"><div class="card-head"><h2 class="h2">Recently reviewed</h2></div><div class="scroll-x"><div class="tbl">' +
+        done.map(function (q) {
+          var m = memberById(q.member_id), ok = q.status === 'approved';
+          return '<div class="tr wide" ' + cols + '>' + nameCell(m.full_name, m.code) + '<span>' + rs(q.amount) + '</span><span style="font-family:ui-monospace,monospace;font-size:14px;word-break:break-all">' + esc(q.txn_id) + '</span><span class="hide-sm"><span class="badge ' + (ok ? 'b-paid' : 'b-def') + '">' + (ok ? 'Confirmed' : 'Rejected') + '</span></span>' +
+            '<span class="acts">' + (ok ? '<button type="button" class="btn sm bw" data-act="receipt" data-id="' + q.id + '">WhatsApp receipt</button>' : '<span class="lab">' + esc(q.reject_reason || 'Not received') + '</span>') + '</span></div>';
+        }).join('') + '</div></div></div>' : '');
+  };
+  function receiptText(q) {
+    var m = memberById(q.member_id), paid = (q.reviewed_at ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date(q.reviewed_at)) : TODAY);
+    var until = m.plan ? Z.addMonths(paid, Z.MONTHS[m.plan] || 1) : null;
+    return 'Assalam o Alaikum ' + m.full_name.split(' ')[0] + ',\n\nWe have received your payment. Thank you!\n\n' +
+      'Amount: ' + rs(q.amount) + '\nPaid by: JazzCash\nTransaction ID: ' + q.txn_id + '\nDate: ' + Z.fmt(paid) +
+      (m.plan ? '\nPlan: ' + m.plan + (m.trainer_id ? ' with personal trainer' : '') : '') + (until ? '\nMembership valid until: ' + Z.fmt(until) : '') +
+      (m.code ? '\nMember ID: ' + m.code : '') + '\n\n' + D.set.gym_name + ', F-8 Markaz, Islamabad';
+  }
+  function receiptModal(id, justConfirmed) {
+    var q = D.reqs.find(function (x) { return x.id === id; }); if (!q) return;
+    var m = memberById(q.member_id), text = receiptText(q);
+    var ov = Z.openModal('<h2 class="h2" id="mt" style="font-size:22px">' + (justConfirmed ? 'Payment confirmed' : 'Payment receipt') + '</h2>' +
+      '<p class="muted" style="margin:6px 0 14px">' + (justConfirmed ? esc(m.full_name) + '’s membership now runs from today. ' : '') + (m.phone ? 'Send them this receipt on WhatsApp.' : 'No phone number is on file for ' + esc(m.full_name) + ', so copy the receipt and send it another way.') + '</p>' +
+      '<label class="lbl" for="rtext">Receipt message</label><textarea class="inp" id="rtext" rows="12" readonly style="width:100%;height:auto;min-height:250px;resize:vertical;font:inherit;font-size:14px;line-height:1.5">' + esc(text) + '</textarea>' +
+      '<div class="actions" style="margin-top:16px"><button type="button" class="btn" data-act="close">Done</button><button type="button" class="btn" id="rcopy">Copy</button>' +
+      (m.phone ? '<a class="btn bp" id="rsend" target="_blank" rel="noopener" href="' + Z.wa(m.phone, text) + '">Send on WhatsApp</a>' : '') + '</div>');
+    ov.querySelector('#rcopy').addEventListener('click', function () {
+      var t = ov.querySelector('#rtext');
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { Z.toast('Receipt copied'); }, function () { t.select(); document.execCommand('copy'); Z.toast('Receipt copied'); });
+    });
+    var send = ov.querySelector('#rsend'); if (send) setTimeout(function () { send.focus(); }, 0);
+  }
+  function approveReq(id) {
+    var q = D.reqs.find(function (x) { return x.id === id; }), m = memberById(q.member_id);
+    var ov = Z.openModal('<h2 class="h2" id="mt" style="font-size:22px">Confirm ' + rs(q.amount) + ' from ' + esc(m.full_name) + '?</h2>' +
+      '<p class="muted" style="margin:8px 0 0">Only confirm once you can see transaction <b style="color:#F1F0EC;font-family:ui-monospace,monospace">' + esc(q.txn_id) + '</b> for ' + rs(q.amount) + ' in your JazzCash app. This records the payment and renews their ' + esc((m.plan || '').toLowerCase()) + ' membership from today.</p>' +
+      '<p class="err" role="alert" hidden style="margin-top:12px"></p><div class="actions" style="margin-top:20px"><button type="button" class="btn" data-act="close">Not yet</button><button type="button" class="btn bp" id="yes">Confirm received</button></div>');
+    ov.querySelector('#yes').addEventListener('click', async function () {
+      Z.busy(this, true, 'Confirming…');
+      try {
+        var r = await Z.sb().rpc('approve_payment_request', { req: id }); if (r.error) throw r.error;
+        await refresh(true); receiptModal(id, true);
+      } catch (x) { var e = ov.querySelector('.err'); e.textContent = Z.errText(x); e.hidden = false; Z.busy(this, false); }
+    });
+  }
+  function rejectReq(id) {
+    var q = D.reqs.find(function (x) { return x.id === id; }), m = memberById(q.member_id);
+    formModal('Reject this payment?', esc(m.full_name) + ', ' + rs(q.amount) + ', transaction ' + esc(q.txn_id),
+      '<div><label class="lbl" for="reason">Reason <span class="hint">shown to the member</span></label><input class="inp" id="reason" name="reason" maxlength="200" value="We couldn’t find this transaction ID in our JazzCash account."></div>',
+      'Reject payment', async function (v) {
+        var r = await Z.sb().from('payment_requests').update({ status: 'rejected', reject_reason: (v.reason || '').trim() || null, reviewed_at: new Date().toISOString() }).eq('id', id).eq('status', 'pending').select();
+        if (r.error) throw r.error;
+        if (!r.data.length) throw new Error('That payment was already reviewed.');
+        await refresh(); Z.toast('Payment rejected. ' + m.full_name.split(' ')[0] + ' will see the reason in their dashboard.');
+      });
+  }
 
   VIEWS.staff = function () {
     var rows = D.staff.map(function (s) { return Object.assign({}, s, pay(s)); });
@@ -453,6 +526,9 @@
         case 'year': S.year = +id; draw(); break;
         case 'testAlarm': Z.alarm(document.getElementById('sound_on') ? document.getElementById('sound_on').checked : true); break;
         case 'csv': csv(); break;
+        case 'approveReq': approveReq(+id); break;
+        case 'rejectReq': rejectReq(+id); break;
+        case 'receipt': receiptModal(+id, false); break;
       }
     } catch (x) { el.disabled = false; Z.toast(Z.errText(x), true); }
   });
