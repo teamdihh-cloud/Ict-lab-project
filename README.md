@@ -15,7 +15,7 @@ A public website for ZOR Fitness (F-8 Markaz, Islamabad), member sign-up, and th
 
 | Role | Email |
 | --- | --- |
-| Admin (Muhammad Hamza Shahid) | `admin@gym.com` |
+| Admin (Muhammad Hamza Shahid) | `hamza@gym.com` |
 | Staff (Salsa Mirza, trainer) | `salsa@gym.com` |
 | Member (Hamza Qureshi) | `hamza@gym.com` |
 | Member who is a fee defaulter (Danish Iqbal) | `defaulter@gym.com` |
