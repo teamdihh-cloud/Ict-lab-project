@@ -50,6 +50,7 @@
   var Z = ZOR, esc = Z.esc, rs = Z.rs;
   var me;
   try { me = await Z.guard('admin'); } catch (e) { return; }
+  Z.preloadDefaulterSound(); // ready before the first click on Fee defaulters
   document.getElementById('meName').textContent = me.full_name;
   document.getElementById('meIni').textContent = Z.ini(me.full_name);
   document.getElementById('today').textContent = Z.longToday();
@@ -343,7 +344,8 @@
   }
   function openDefaulter(id) {
     var m = find(id); if (!m) return;
-    Z.alarm(D.set.sound_on);
+    Z.alarm(false); // red flash only; the custom sound replaces the beep here
+    Z.defaulterSound(D.set.sound_on);
     Z.openModal('<div class="between"><span class="badge b-def">Fee defaulter</span><span class="lab">' + esc(m.code) + '</span></div>' +
       '<h2 class="ttl" id="mt" style="margin:14px 0 4px;font-size:40px">' + esc(m.full_name) + '</h2><p class="muted" style="margin:0 0 14px">' + esc(m.phone || 'No phone on file') + '</p>' +
       '<div class="ro"><span class="muted">Plan</span><span>' + m.plan + (m.trainer ? ' with ' + esc(m.trainer) : '') + '</span></div>' +
@@ -425,7 +427,10 @@
     if (el.tagName === 'A') return;
     try {
       switch (act) {
-        case 'tab': S.tab = id; draw(); window.scrollTo(0, 0); break;
+        case 'tab':
+          // Started inside the click, before any await, so browsers treat it as user-initiated
+          if (id === 'defaulters') Z.defaulterSound(!D || !D.set || D.set.sound_on !== false);
+          S.tab = id; draw(); window.scrollTo(0, 0); break;
         case 'filter': S.filter = id; draw(); break;
         case 'logout': Z.signOut(); break;
         case 'close': Z.closeModal(); break;

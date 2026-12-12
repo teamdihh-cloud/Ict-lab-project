@@ -96,6 +96,32 @@
     } catch (e) { /* no audio available */ }
   }
 
+  // Custom fee-defaulter sound (admin dashboard). One preloaded <audio> element is reused:
+  // a new click restarts it from the start, so clicks never layer on top of each other.
+  // Ogg Opus where the browser plays it, AAC (.m4a) for older Safari on iPhone and Mac.
+  var defAudio = null;
+  function defaulterAudio() {
+    if (defAudio || typeof Audio === 'undefined') return defAudio;
+    var a = new Audio();
+    a.preload = 'auto';
+    a.src = a.canPlayType('audio/ogg; codecs="opus"') ? 'assets/sounds/fee-defaulters.ogg' : 'assets/sounds/fee-defaulters.m4a';
+    a.addEventListener('error', function () { defAudio = null; }); // missing or unplayable file: try again on the next click
+    defAudio = a;
+    return a;
+  }
+  function defaulterSound(on) {
+    if (on === false) return;
+    var a = defaulterAudio(); if (!a) return;
+    try { a.pause(); a.currentTime = 0; } catch (e) { /* not loaded yet */ }
+    var p = a.play();
+    if (p && p.catch) p.catch(function () { /* blocked by the browser or no audio output: stay silent */ });
+  }
+  // Release the audio when the page goes away (it is recreated if the page comes back from the cache)
+  addEventListener('pagehide', function () {
+    if (!defAudio) return;
+    defAudio.pause(); defAudio.removeAttribute('src'); defAudio.load(); defAudio = null;
+  });
+
   // Auth
   function dash(role) { return role === 'admin' ? 'admin.html' : role === 'staff' ? 'staff.html' : 'member.html'; }
   async function profile() {
@@ -150,7 +176,7 @@
     sb: sb, reset: function () { client = null; }, today: today, addDays: addDays, addMonths: addMonths, diffDays: diffDays, weekday: weekday, toT: toT, toS: toS,
     fmt: fmt, longToday: longToday, time12: time12, greet: greet, rs: rs, ini: ini, esc: esc, wa: wa,
     MONTHS: MONTHS, planFee: planFee, periodAmount: periodAmount, feeStatus: feeStatus,
-    toast: toast, errText: errText, alarm: alarm, dash: dash, profile: profile, guard: guard, signOut: signOut,
+    toast: toast, errText: errText, alarm: alarm, defaulterSound: defaulterSound, preloadDefaulterSound: defaulterAudio, dash: dash, profile: profile, guard: guard, signOut: signOut,
     settings: settings, fn: fn, openModal: openModal, closeModal: closeModal, busy: busy
   };
 })();
