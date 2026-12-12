@@ -50,7 +50,7 @@
   var Z = ZOR, esc = Z.esc, rs = Z.rs;
   var me;
   try { me = await Z.guard('admin'); } catch (e) { return; }
-  Z.preloadDefaulterSound(); // ready before the first click on Fee defaulters
+  Z.preloadDefaulterSound(); // ready before the first defaulter is opened
   document.getElementById('meName').textContent = me.full_name;
   document.getElementById('meIni').textContent = Z.ini(me.full_name);
   document.getElementById('today').textContent = Z.longToday();
@@ -427,10 +427,7 @@
     if (el.tagName === 'A') return;
     try {
       switch (act) {
-        case 'tab':
-          // Started inside the click, before any await, so browsers treat it as user-initiated
-          if (id === 'defaulters') Z.defaulterSound(!D || !D.set || D.set.sound_on !== false);
-          S.tab = id; draw(); window.scrollTo(0, 0); break;
+        case 'tab': S.tab = id; draw(); window.scrollTo(0, 0); break;
         case 'filter': S.filter = id; draw(); break;
         case 'logout': Z.signOut(); break;
         case 'close': Z.closeModal(); break;
