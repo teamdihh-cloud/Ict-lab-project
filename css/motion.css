@@ -1,0 +1,18 @@
+/* Shared by the public pages: custom cursor and the page-transition curtain (see js/motion.js) */
+.has-cursor, .has-cursor a, .has-cursor button, .has-cursor label, .has-cursor [role=tab], .has-cursor [data-cursor] { cursor: none; }
+.has-cursor input, .has-cursor textarea, .has-cursor select { cursor: auto; }
+.cursor-dot, .cursor-ring { position: fixed; top: 0; left: 0; z-index: 9999; pointer-events: none; border-radius: 50%; will-change: transform; }
+.cursor-dot { width: 6px; height: 6px; background: #E2C27F; transition: opacity .2s, width .3s, height .3s; }
+.cursor-ring { width: 38px; height: 38px; border: 1px solid rgba(226, 194, 127, .55); display: flex; align-items: center; justify-content: center;
+  transition: width .35s cubic-bezier(.2, .8, .2, 1), height .35s cubic-bezier(.2, .8, .2, 1), background-color .3s, border-color .3s, opacity .3s; }
+.cursor-ring.is-link { width: 64px; height: 64px; background: rgba(201, 164, 92, .14); border-color: rgba(226, 194, 127, .9); }
+.cursor-ring.is-view { width: 104px; height: 104px; background: #C9A45C; border-color: #C9A45C; mix-blend-mode: normal; }
+.cursor-ring.is-text, .cursor-dot.is-text { opacity: 0; }
+.cursor-dot.is-view { opacity: 0; }
+.cursor-label { font: 700 13px/1 Archivo, system-ui, sans-serif; color: #1C1D1F; opacity: 0; transition: opacity .2s; white-space: nowrap; }
+.cursor-ring.is-view .cursor-label { opacity: 1; }
+
+.pt-curtain { position: fixed; inset: 0; z-index: 9990; background: #C9A45C; transform: scaleY(0); pointer-events: none; }
+.pt .pt-curtain { transform: scaleY(1); transform-origin: 50% 0; animation: ptOut .7s cubic-bezier(.76, 0, .24, 1) .05s forwards; }
+@keyframes ptOut { to { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { .pt .pt-curtain { animation: none; transform: scaleY(0); } }
