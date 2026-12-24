@@ -250,10 +250,11 @@ button { font: inherit; color: inherit; }
 /* Coaches */
 .coach-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .coach { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 12px 40px; align-items: center; padding: 26px 0; border-bottom: 1px solid var(--line); transition: opacity .4s var(--ease); }
-.coach img { grid-row: span 2; width: 76px; height: 92px; object-fit: cover; border-radius: 4px; display: none; }
+.coach img, .coach-ph { grid-row: span 2; width: 76px; height: 92px; object-fit: cover; border-radius: 4px; display: none; }
 .coach h3 { margin: 0; font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(44px, 6.4vw, 104px); line-height: .88; transition: transform .6s var(--ease), color .4s; }
 .coach p { margin: 0; color: var(--text-2); font-size: 16px; max-width: 34ch; }
 .coach .yrs { font-size: 14px; font-weight: 700; color: var(--brass-2); white-space: nowrap; }
+.coach-ph { align-items: center; justify-content: center; background: var(--ink-2); border: 1px solid var(--line); color: var(--brass-2); font-family: var(--display); font-weight: 800; font-size: 30px; }
 .coach-list:hover .coach:not(:hover) { opacity: .35; }
 .coach:hover h3 { transform: translateX(24px); color: var(--brass-2); }
 .coach-preview { position: fixed; left: 0; top: 0; z-index: 50; width: 300px; aspect-ratio: 4 / 5; border-radius: 6px; overflow: hidden; pointer-events: none; opacity: 0; transform: scale(.8); display: none; }
@@ -265,12 +266,13 @@ button { font: inherit; color: inherit; }
 @media not ((hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)) {
   .coach { grid-template-columns: 76px minmax(0, 1fr) auto; }
   .coach img { display: block; }
+  .coach-ph { display: flex; }
   .coach p { grid-column: 2; }
   .coach .yrs { grid-column: 3; grid-row: 1; }
   .coach-list:hover .coach:not(:hover) { opacity: 1; }
   .coach:hover h3 { transform: none; }
 }
-@media (max-width: 640px) { .coach .yrs { grid-column: 2; grid-row: auto; } .coach img { grid-row: span 3; } }
+@media (max-width: 640px) { .coach .yrs { grid-column: 2; grid-row: auto; } .coach img, .coach-ph { grid-row: span 3; } }
 
 /* The gym */
 .gym { background: var(--ink-2); }

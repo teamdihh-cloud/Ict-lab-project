@@ -341,13 +341,15 @@
     });
     $$('.coach', list).forEach(function (li) {
       li.addEventListener('pointerenter', function () {
+        if (!li.dataset.photo) { g.to(prev, { autoAlpha: 0, scale: 0.8, duration: 0.25, ease: 'power2.in' }); return; }
+        g.to(prev, { autoAlpha: 1, scale: 1, duration: 0.45, ease: 'power3.out' });
         if (img.getAttribute('src') !== li.dataset.photo) {
           img.src = li.dataset.photo;
           g.fromTo(img, { scale: 1.2 }, { scale: 1, duration: 0.8, ease: 'power3.out' });
         }
       });
     });
-    list.addEventListener('pointerenter', function (e) { g.set(prev, { x: e.clientX + 170, y: e.clientY }); g.to(prev, { autoAlpha: 1, scale: 1, duration: 0.45, ease: 'power3.out' }); });
+    list.addEventListener('pointerenter', function (e) { g.set(prev, { x: e.clientX + 170, y: e.clientY }); });
     list.addEventListener('pointerleave', function () { g.to(prev, { autoAlpha: 0, scale: 0.8, duration: 0.35, ease: 'power2.in' }); });
   }
 
